@@ -8,8 +8,16 @@ in
     let
       lanInterface = config.deployment.microvm.interfaceName;
       matrixHost = "Host(`matrix.cimbulka.net`)";
-      vmHost = name: "${name}.jupiter.internal.cimbulka.net";
-      vm = name: port: "http://${vmHost name}:${toString port}";
+      backends = {
+        pocket-id = { vm = "identity"; port = 1411; };
+        teleport-control-plane = { vm = "access"; port = 3080; scheme = "https"; };
+        grafana = { vm = "monitoring"; port = 3000; };
+        ai-gateway = { vm = "ai"; port = 4000; };
+        element-web = { vm = "matrix"; port = 8090; };
+        synapse = { vm = "matrix"; port = 8008; };
+        mas = { vm = "matrix"; port = 8080; };
+      };
+      url = { vm, port, scheme ? "http" }: "${scheme}://${vm}.jupiter.internal.cimbulka.net:${toString port}";
     in
     {
       imports = [ nixos.microvm-docker-profile nixos.tailscale-microvm nixos.cloudflare-tunnel nixos.traefik ];
@@ -17,6 +25,7 @@ in
       networking.hostName = "ingress";
 
       deployment = {
+        microvm.connectsTo = lib.zipAttrs (map (backend: { ${backend.vm} = backend.port; }) (builtins.attrValues backends));
         cloudflare-tunnel.enable = true;
         tailscale = {
           interfaces = [ lanInterface ];
@@ -27,7 +36,7 @@ in
             ${lanInterface} = [ 80 443 8080 ];
             tailscale0 = [ 80 443 8080 ];
           };
-          dnsServer = "10.77.0.1";
+          dnsServer = config.deployment.microvm.gateway;
           acmeEmail = "matyas.cimbulka@gmail.com";
           acmeDirectory = "/var/lib/traefik-acme";
 
@@ -55,19 +64,9 @@ in
                 priority = 1000;
               };
             };
-            services = lib.mapAttrs (_: url: { loadBalancer.servers = [{ inherit url; }]; }) {
-              pocket-id = vm "identity" 1411;
-              grafana = vm "monitoring" 3000;
-              ai-gateway = vm "ai" 4000;
-              element-web = vm "matrix" 8090;
-              synapse = vm "matrix" 8008;
-              mas = vm "matrix" 8080;
-            } // {
-              teleport-control-plane.loadBalancer = {
-                servers = [{ url = "https://${vmHost "access"}:3080"; }];
-                serversTransport = "teleport-control-plane";
-              };
-            };
+            services = lib.recursiveUpdate
+              (lib.mapAttrs (_: backend: { loadBalancer.servers = [{ url = url backend; }]; }) backends)
+              { teleport-control-plane.loadBalancer.serversTransport = "teleport-control-plane"; };
             serversTransports.teleport-control-plane = {
               serverName = "teleport.cimbulka.net";
               rootCAs = [ "/etc/traefik/teleport-origin.pem" ];
@@ -80,6 +79,10 @@ in
           };
         };
       };
+
+      # Tailscale's DNS settings would send lookups to the DNS VM, which ingress can't reach directly.
+      services.tailscale.extraSetFlags = [ "--accept-dns=false" ];
+      systemd.network.networks.lan.networkConfig.DNSDefaultRoute = true;
 
       microvm = {
         vcpu = 2;

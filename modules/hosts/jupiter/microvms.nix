@@ -6,6 +6,7 @@ in
   flake.modules.nixos.jupiter-microvms =
     { config, lib, ... }:
     let
+      inherit (config.deployment) vmAddresses;
       publicKeys = config.deployment.teleportEnrollmentPublicKeys;
       machines = lib.mapAttrs (_: vm: vm.config.config) config.microvm.vms // { jupiter = config; };
       # These machines still use the keys stored under their old names.
@@ -73,7 +74,9 @@ in
       proxyServer = "${teleportDomain}:443";
       internalDomain = lib.head (lib.toList config.services.dnsmasq.settings.domain);
       monitoringHost = "monitoring.${internalDomain}";
-      lokiEndpoint = "http://${monitoringHost}:3100/loki/api/v1/push";
+      lokiPort = 3100;
+      tempoPort = 4317;
+      lokiEndpoint = "http://${monitoringHost}:${toString lokiPort}/loki/api/v1/push";
       matrixOidcCredential = "synapse-oidc-client-secret";
       originCertificate = "/run/teleport-origin/cert.pem";
       tunnelCredential = "cloudflare-tunnel-token";
@@ -110,9 +113,21 @@ in
         imports = [ flakeConfig.flake.modules.nixos."${name}-vm" ];
 
         deployment = {
+          microvm = {
+            address = vmAddresses.${name};
+            gateway = vmAddresses.jupiter;
+            # A VM's traffic to itself never leaves it.
+            connectsTo = removeAttrs {
+              monitoring = lib.mkMerge [
+                (lib.mkIf (config.environment.etc ? "alloy/logs.alloy") [ lokiPort ])
+                (lib.mkIf (config.environment.etc ? "alloy/traces.alloy") [ tempoPort ])
+              ];
+              ingress = lib.mkIf config.services.teleport.enable [ 443 ]; # Teleport's public name.
+            } [ name ];
+          };
           alloy = {
             inherit lokiEndpoint;
-            tempoEndpoint = "${monitoringHost}:4317";
+            tempoEndpoint = "${monitoringHost}:${toString tempoPort}";
           };
           teleport-node = { inherit proxyServer; };
           teleport-enrollment = { tokenName = tokenName name; inherit privateKeyFile; };
@@ -128,6 +143,7 @@ in
         systemd = {
           # Jupiter's DNS knows the VMs and sends Teleport's public name to ingress.
           network.networks.lan = {
+            dns = [ vmAddresses.jupiter ];
             domains = [ "~${internalDomain}" "~${teleportDomain}" ];
             networkConfig.DNSDefaultRoute = lib.mkIf (!config.services.tailscale.enable) true;
           };
@@ -173,7 +189,8 @@ in
       config = {
       services = {
         teleport.enable = lib.mkIf (!hasKey "jupiter") false;
-        dnsmasq.settings.cname = [ "${teleportDomain},ingress.${internalDomain}" ];
+        dnsmasq.settings.cname = map (domain: "${domain},ingress.${internalDomain}")
+          [ machines.identity.deployment.pocket-id.domain machines.monitoring.deployment.grafana.domain teleportDomain ];
       };
       deployment = {
         alloy = { inherit lokiEndpoint; };
@@ -236,7 +253,10 @@ in
         };
 
         identity = {
-          deployment.pocket-id.environmentFile = "/run/credentials/docker-pocket-id.service/pocket-id.env";
+          deployment.pocket-id = {
+            environmentFile = "/run/credentials/docker-pocket-id.service/pocket-id.env";
+            trustedProxies = [ "${vmAddresses.ingress}/32" ];
+          };
           systemd.services.docker-pocket-id.serviceConfig.ImportCredential = [ "pocket-id.env" ];
         };
 
@@ -267,7 +287,10 @@ in
         };
 
         matrix = {
-          deployment.mas.clientSecretFile = "/run/credentials/docker-mas.service/${matrixOidcCredential}";
+          deployment.mas = {
+            clientSecretFile = "/run/credentials/docker-mas.service/${matrixOidcCredential}";
+            trustedProxies = [ "${vmAddresses.ingress}/32" ];
+          };
           systemd.services.docker-mas.serviceConfig.ImportCredential = [ matrixOidcCredential ];
         };
 

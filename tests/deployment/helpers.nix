@@ -11,10 +11,8 @@ rec {
   udpPorts = machine: interface: machine.networking.firewall.interfaces.${interface}.allowedUDPPorts or [];
   internalDomain = lib.head (lib.toList host.services.dnsmasq.settings.domain);
   internalHost = machine: "${machine.networking.hostName}.${internalDomain}";
-  bridgeName = host.systemd.network.netdevs.microvm-br.netdevConfig.Name;
-  bridgeAddress = lib.head (lib.splitString "/" (lib.head host.systemd.network.networks.microvm-br.addresses).Address);
-
-  bridgeSubnet = "10.77.0.0/24";
+  inherit (host.deployment) vmAddresses;
+  hostAddress = vmAddresses.jupiter;
 
   # The resources Teleport applies, as written to the manifest its container mounts.
   startupResources = let

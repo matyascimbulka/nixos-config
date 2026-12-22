@@ -14,6 +14,8 @@ in
       networking.hostName = "matrix";
 
       deployment = {
+        microvm.connectsTo.ingress = [ 443 ]; # MAS signs users in through Pocket ID's public name.
+
         element-web.homeserverDomain = config.deployment.synapse.domain;
 
         synapse = {
@@ -38,8 +40,6 @@ in
 
         mas = {
           domain = "mas.cimbulka.net";
-          # Ingress has no fixed address on the bridge. MAS's default list ends at 10.63.255.255.
-          trustedProxies = [ "10.77.0.0/24" ];
           serverName = config.deployment.synapse.serverName;
           dataDirectory = "/var/lib/matrix-authentication";
           providerId = "01M82BRDFNG4EK61TR5Y0W3NHQ";

@@ -1,6 +1,6 @@
 { deploymentHelpers, lib, ... }:
 let
-  inherit (deploymentHelpers) host guest check credentialWiring sameMembers bridgeSubnet tracesReachTempo;
+  inherit (deploymentHelpers) host guest check credentialWiring sameMembers vmAddresses tracesReachTempo;
   identity = guest "identity";
   pocketId = identity.virtualisation.oci-containers.containers.pocket-id;
   metricsPort = toString identity.deployment.pocket-id.metricsPort;
@@ -22,8 +22,8 @@ in
         && lib.any (volume: volume.mountPoint == "/var/lib/pocket-id") identity.microvm.volumes);
     publishes-only-app-and-metrics = check "Pocket ID must publish only its application and metrics ports."
       (sameMembers pocketId.ports [ "1411:1411" "${metricsPort}:${metricsPort}" ]);
-    trusts-only-the-vm-network = check "Pocket ID must accept proxy headers only from the VM network, where ingress has no fixed address yet."
-      (pocketId.environment.TRUST_PROXY == bridgeSubnet);
+    trusts-only-ingress = check "Pocket ID must accept proxy headers only from ingress."
+      (pocketId.environment.TRUST_PROXY == "${vmAddresses.ingress}/32");
     metrics-remain-enabled = check "Pocket ID must keep its Prometheus metrics."
       (pocketId.environment.OTEL_METRICS_EXPORTER == "prometheus");
     traces-reach-tempo = tracesReachTempo identity pocketId.environment.OTEL_EXPORTER_OTLP_TRACES_ENDPOINT;

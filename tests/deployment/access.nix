@@ -32,6 +32,9 @@ in
         && builtins.elem "/var/lib/teleport" unit.unitConfig.RequiresMountsFor
         && !(builtins.elem "docker-teleport-control-plane.service" unit.requires)
         && (enrolled.token "access").spec.bound_keypair.onboarding.initial_public_key == fixtureKey);
+    agent-may-reach-teleport = check "With its own key the access VM must also be allowed to reach Teleport's public name on ingress."
+      (lib.hasInfix ''iifname "vm-access" ip daddr ${host.deployment.vmAddresses.ingress} tcp dport { 443 } accept''
+        enrolled.host.networking.firewall.extraForwardRules);
     enrollment-key-wiring = enrolled.credentialWiring {
       vm = "access"; service = "teleport"; name = "teleport-join-key";
       source = enrolled.host.sops.secrets.access-teleport-enrollment-key.path;

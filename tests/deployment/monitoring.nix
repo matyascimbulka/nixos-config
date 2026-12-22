@@ -1,6 +1,6 @@
 { deploymentHelpers, lib, ... }:
 let
-  inherit (deploymentHelpers) host guest check credentialWiring sameMembers internalHost targets job tcpPorts bridgeAddress commandValue;
+  inherit (deploymentHelpers) host guest check credentialWiring sameMembers internalHost targets job tcpPorts hostAddress commandValue;
   monitoring = guest "monitoring";
   dns = guest "dns";
   ingress = guest "ingress";
@@ -12,7 +12,7 @@ let
   remoteMachines = [ host ] ++ map guest (lib.remove "monitoring" (builtins.attrNames host.microvm.vms));
   tailnetMachines = [ host dns ingress ];
   dockerMachines = builtins.filter (machine: machine.virtualisation.docker.enable) remoteMachines;
-  addressOf = machine: if machine.networking.hostName == host.networking.hostName then bridgeAddress else internalHost machine;
+  addressOf = machine: if machine.networking.hostName == host.networking.hostName then hostAddress else internalHost machine;
   exporterTargets = port: map (machine: "${addressOf machine}:${toString (port machine)}");
   traefikMetricsPort = lib.removePrefix ":" (commandValue "--entrypoints.traefik.address=" containers.traefik.cmd);
   lokiEndpoint = "http://${internalHost monitoring}:${toString monitoring.services.loki.configuration.server.http_listen_port}/loki/api/v1/push";
@@ -104,7 +104,7 @@ in
     grafana-oauth-maps-dedicated-org-admin-group = check "Pocket ID grafan-admin must grant organization Admin, while admin remains Editor and server admin stays disabled."
       (oauth.role_attribute_path == "contains(groups || `[]`, 'grafan-admin') && 'Admin' || contains(groups || `[]`, 'admin') && 'Editor' || 'Viewer'"
         && !oauth.allow_assign_grafana_admin && !oauth.skip_org_role_sync);
-    resolver-keeps-bridge-as-default-dns-route = check "The monitoring VM must allow bridge DNS to resolve the public Pocket ID hostname used by OAuth."
+    resolver-keeps-host-as-default-dns-route = check "The monitoring VM must let Jupiter's DNS resolve the public Pocket ID hostname used by OAuth."
       monitoring.systemd.network.networks.lan.networkConfig.DNSDefaultRoute;
     system-scrape-targets-follow-exporters = check "The monitoring VM must scrape local Alloy and each deployed remote Alloy using its effective port."
       (lib.all (machine: machine.services.alloy.enable) (remoteMachines ++ [ monitoring ])
@@ -134,9 +134,9 @@ in
       (targets monitoring "traefik" == [ "${internalHost ingress}:${traefikMetricsPort}" ]
         && commandValue "--metrics.prometheus.entrypoint=" containers.traefik.cmd == "traefik"
         && builtins.elem (lib.toInt traefikMetricsPort) ingress.deployment.traefik.portsByInterface.${ingress.deployment.microvm.interfaceName});
-    remote-exporters-have-internal-openings = check "The scraped exporters must contribute access on the host bridge or guest LAN."
+    remote-exporters-have-internal-openings = check "The scraped exporters must contribute access on Jupiter's link to monitoring or on the guest LAN."
       (lib.all (machine: let interface = if machine.networking.hostName == host.networking.hostName
-          then deploymentHelpers.bridgeName else machine.deployment.microvm.interfaceName; in
+          then "vm-monitoring" else machine.deployment.microvm.interfaceName; in
         builtins.elem machine.deployment.alloy.httpPort (tcpPorts machine interface)
         && (!machine.services.tailscale.enable
           || builtins.elem machine.deployment.tailscale.metricsPort (tcpPorts machine interface))) remoteMachines
