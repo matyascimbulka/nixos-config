@@ -18,6 +18,7 @@ in
         flakeConfig.flake.modules.nixos.jupiter-vm-network
         flakeConfig.flake.modules.nixos.jupiter-microvms
         flakeConfig.flake.modules.nixos.jupiter-teleport-origin-tls
+        flakeConfig.flake.modules.nixos.jupiter-check-vm-network
 
         flakeConfig.flake.modules.nixos.server-profile
         flakeConfig.flake.modules.nixos.sops
