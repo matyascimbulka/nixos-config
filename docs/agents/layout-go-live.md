@@ -2,10 +2,8 @@
 
 Last checked: 2026-12-27
 
-The new layout goes live with the reinstall in brief 4 of the
-[cleanup roadmap](cleanup-roadmap.md). Input for brief 4. Delete this note, and the line in the
-[deploy guide](../guides/deploy-server.md#install-from-scratch) that links to it, when the
-reinstall is done.
+The new layout goes live with the reinstall in [the encryption brief](briefs/encryption.md),
+which also says in which order. Delete this note when the reinstall is done.
 
 ## Old data
 
@@ -40,7 +38,8 @@ The image upgrades were tested in Docker on the user's Mac, not on the server. A
   `https://behemoth.internal.cimbulka.net:443` to `https://localhost:8443`. Set its **Origin Server
   Name** to the public hostname and keep origin TLS verification on. The public hostnames are `id`,
   `teleport`, `grafana`, `matrix`, `mas` and `element` under `cimbulka.net`, and `cimbulka.net`
-  itself for Matrix discovery. The connector moves to `ingress` with the same token.
+  itself for Matrix discovery. The connector moves to `ingress` with the same token. Do this only
+  after the Pocket ID admin exists.
 - **Cloudflare, AI gateway:** remove the public hostname `ai.cimbulka.net` and its Cloudflare Access
   policy.
 - **Tailscale:** remove `tycho`, `anderson`, `behemoth` and `donnager`. In the policy, replace
@@ -48,11 +47,15 @@ The image upgrades were tested in Docker on the user's Mac, not on the server. A
   connect to `jupiter` or another `tag:vm` machine, because traffic between tailnet addresses
   skips Jupiter's rules.
   `check-vm-network` proves this only for SSH to Jupiter. In the DNS settings, replace
-  Anderson's address with that of `dns`. Put the new address of `ingress` in
-  `modules/microvms/dns.nix`, as in
+  Anderson's address with that of `dns`. If Anderson is the nameserver for all lookups, remove
+  it there before the reinstall, or tailnet devices could lose DNS while Jupiter is offline.
+  Put the new address of `ingress` in `modules/microvms/dns.nix`, as in
   [Manual steps](../guides/manual-steps.md#1-point-tailscale-at-the-new-machines).
-- **1Password:** rename the `tycho` entry in **Homelab AGE keys** to `jupiter`, and change the
-  path in the [deploy guide](../guides/deploy-server.md#install-from-scratch).
+- **Age key**, by the user: make a new key for `jupiter`, save it as `jupiter` in **Homelab AGE
+  keys** in 1Password, replace Tycho's public key in `.sops.yaml` and re-encrypt the secrets
+  file. Do this only on the new layout's branch. The live server deploys from `main` and needs
+  the `tycho` key until the reinstall. Change the path in the
+  [deploy guide](../guides/deploy-server.md#install-from-scratch).
 - **Secrets file**, by the user: add keys for `identity`, `access`, `matrix` and `ai`, and their
   public halves in `modules/hosts/jupiter/default.nix`. Without the last two, Matrix alerts and
   the AI gateway don't work through Teleport. `donnager-teleport-enrollment-key` is unused. The
