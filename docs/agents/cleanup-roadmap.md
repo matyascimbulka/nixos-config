@@ -37,8 +37,9 @@ are in `AGENTS.md` and the notes next to this file.
 ## 2. New layout
 
 Planned in [its brief](briefs/new-layout.md) on 2026-12-22 as two parts. Part 1, the names and
-the split, is on `feat/jupiter-role-vms`, evaluated but not built on Linux. Part 2, the routed
-network, isn't started. It goes live with the reinstall in brief 4. What brief 4 needs from it is in
+the split, is on `feat/jupiter-role-vms`. Part 2, the routed network, is on
+`feat/routed-network`. Neither is built on Linux yet. The layout goes live with the reinstall
+in brief 4. What brief 4 needs from it is in
 [Go-live of the new layout](layout-go-live.md), and the result in
 [Machines and VMs](machines.md). The findings in the rest of this file describe the live server
 and use its old names.
@@ -113,8 +114,11 @@ Grafana. A guest posing as Thoth would receive all logs and serve content, and r
 session cookies, under the real `grafana.cimbulka.net` certificate. Suggested then: fixed
 addresses and names, and MAC and source address checks per TAP.
 
-To prove a fix for 1 and 2, try from another guest to reach the ports above, take Thoth's
-address, and claim another guest's name over DHCP. All should fail.
+The new layout fixes 1 and 2, except that every VM can still query Loki and ask it for deletions,
+because it accepts logs on the same port. Fixing that is separate work, for example a proxy that
+lets VMs only push. `check-vm-network` proves the rest, except for traffic between tailnet
+addresses, which the Tailscale policy has to block. See
+[Go-live of the new layout](layout-go-live.md).
 
 **3. The disks aren't encrypted.** The SOPS age key and every guest volume (Teleport's CA,
 Pocket ID's database, Matrix data, AI provider logins) can be read by anyone who has a disk.

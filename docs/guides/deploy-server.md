@@ -56,6 +56,13 @@ Run all commands on your Mac, from the root of this repository.
    ssh matyas@jupiter "systemctl status 'microvm@*'"
    ```
 
+5. If you changed how the VMs connect to each other, check that the firewall still blocks
+   everything else (untested). `-A` lets Jupiter use your SSH key while the command runs:
+
+   ```sh
+   ssh -A matyas@jupiter check-vm-network
+   ```
+
 To go back to the previous version, run step 2 with `--rollback` after `switch`
 (untested). That restores the software and configuration, not the data.
 

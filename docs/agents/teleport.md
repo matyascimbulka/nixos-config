@@ -11,7 +11,7 @@ The user's guide is [Add a machine to Teleport](../guides/add-teleport-machine.m
   restarts before a machine with a new key. Don't run `tctl create` for these machines.
 - Without a public key, a machine's agent and token are both left out.
 - Jupiter gives each VM its private key at boot and reads its own from SOPS. Jupiter's DNS
-  resolves the Teleport name to `ingress`'s bridge address, so the TLS name stays the same.
+  resolves the Teleport name to `ingress`'s internal address, so the TLS name stays the same.
 - Agents keep the identity they were issued in `/var/lib/teleport`. Don't delete that volume
   to fix a join problem.
 - `recovery.mode = "insecure"` is what Teleport requires for static keys. It doesn't turn off

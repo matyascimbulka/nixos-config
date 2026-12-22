@@ -11,6 +11,13 @@ reinstall is done.
 **User decision (2026-12-22):** nothing moves. The reinstall deletes all data on the old server,
 because it holds nothing the user wants to keep, and every VM starts empty.
 
+## Check the VM network
+
+After the reinstall, run `ssh -A matyas@jupiter check-vm-network` when all VMs are up. It proves
+security findings 1 and 2 of the roadmap fixed, except for Loki, as in
+[Machines and VMs](machines.md). A line with `unknown` means that a service wasn't running, so
+the command fails. Start that service and run it again.
+
 ## Changes outside this repository
 
 - **Cloudflare Tunnel:** change the origin of each public hostname from
@@ -18,8 +25,12 @@ because it holds nothing the user wants to keep, and every VM starts empty.
   `https://ingress.jupiter.internal.cimbulka.net:443`. The connector moves to `ingress` with
   the same token.
 - **Tailscale:** remove `tycho`, `anderson`, `behemoth` and `donnager`. In the policy, replace
-  Behemoth with `ingress`. In the DNS settings, replace Anderson's address with that of `dns`.
-  Put the new address of `ingress` in `modules/microvms/dns.nix`, as in
+  Behemoth with `ingress`. **User decision (2026-12-22):** the policy must not let `tag:vm`
+  connect to `jupiter` or another `tag:vm` machine, because traffic between tailnet addresses
+  skips Jupiter's rules.
+  `check-vm-network` proves this only for SSH to Jupiter. In the DNS settings, replace
+  Anderson's address with that of `dns`. Put the new address of `ingress` in
+  `modules/microvms/dns.nix`, as in
   [Manual steps](../guides/manual-steps.md#1-point-tailscale-at-the-new-machines).
 - **1Password:** rename the `tycho` entry in **Homelab AGE keys** to `jupiter`, and change the
   path in the [deploy guide](../guides/deploy-server.md#install-from-scratch).
