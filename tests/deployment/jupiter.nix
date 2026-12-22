@@ -50,6 +50,9 @@ in
       only-connectivity-vms-join-tailscale = check "Only Jupiter, DNS and ingress may join Tailscale, so app ports are reachable only through the VM network."
         (host.services.tailscale.enable
           && builtins.filter (name: (guest name).services.tailscale.enable) names == [ "dns" "ingress" ]);
+      tailscale-can-log-in-again = check "A machine must repeat its Tailscale settings at login, because `tailscale up` refuses to drop stored ones."
+        (lib.all (machine: lib.all (flag: builtins.elem flag machine.services.tailscale.extraUpFlags) machine.services.tailscale.extraSetFlags)
+          [ host (guest "dns") (guest "ingress") ]);
       app-change-leaves-other-vms-alone = check "Updating one application VM must not change any other VM's system."
         (let
           changed = deploymentHelpers.extendHost { microvm.vms.ai.config = {

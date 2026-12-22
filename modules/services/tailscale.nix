@@ -107,7 +107,8 @@ in
       ];
 
       config = lib.mkIf config.services.tailscale.enable {
-        services.tailscale.extraUpFlags = lib.mkDefault [ "--advertise-tags=tag:server" ];
+        # `tailscale up` fails when it would drop a setting stored by `tailscale set`.
+        services.tailscale.extraUpFlags = lib.mkDefault ([ "--advertise-tags=tag:server" ] ++ config.services.tailscale.extraSetFlags);
       };
     };
 
@@ -119,7 +120,7 @@ in
       config =
         lib.mkIf (config.services.tailscale.enable && config.services.tailscale.authKeyFile != null)
           {
-            services.tailscale.extraUpFlags = lib.mkDefault [ "--advertise-tags=tag:vm" ];
+            services.tailscale.extraUpFlags = lib.mkDefault ([ "--advertise-tags=tag:vm" ] ++ config.services.tailscale.extraSetFlags);
             systemd = {
               network.wait-online = {
                 enable = true;
