@@ -50,6 +50,8 @@ the `guests` group. Machine suites own the other deployment relationships:
 - `jupiter.nix`: expected VM membership, matching guest/TAP identities, startup ordering,
   Tailscale membership, ephemeral debugging homes, and that updating one application VM or its
   address leaves every other VM's system unchanged.
+- `disks.nix`: encryption, keys, unlocking and boot files of both disks, that no option lets
+  Jupiter start with one disk by itself, the scrub, and VM images with checksums.
 - `network.nix`: the address table, routed links, fixed DNS names, source checks, and every
   allowed connection. A new connection between VMs has to be added to its `policy`.
 - `dns.nix`: Tailscale credentials, DNS/metrics exposure, resolver settings, and public versus
@@ -108,6 +110,20 @@ exception. Some evaluation errors are not caught by `tryEval`.
 
 ## Runtime tests
 
+`runtime/jupiter-disks.nix` registers `runtime-jupiter-disks`. It installs Jupiter's real disk,
+unlock and network modules on two virtual disks with a virtual TPM, and boots as a BIOS does. It proves:
+
+- a start without a person or a network;
+- unlocking over SSH;
+- that the disks don't open without the TPM or with another one, only with the passphrase;
+- that one disk alone waits, and starts only after a `yes`;
+- the repair of a disk that comes back;
+- a disk replacement that is interrupted three times, then a start from either disk;
+- that `jupiter-disks check` notices faults, and that `erase-keys` works.
+
+The Nix store comes from the test's host, so it doesn't cover nixos-anywhere or a full
+installation.
+
 `runtime/default.nix` registers `runtime-vm-network`, a NixOS VM test. It loads Jupiter's
 evaluated firewall tables, routes and DNS settings into one test VM, with a network namespace in
 place of each VM. It runs the packaged `check-vm-network` command there, then breaks the rules and
@@ -116,10 +132,13 @@ checks access to and from the internet.
 Docker, the services and the real MicroVMs aren't part of it.
 
 ```sh
-nix build -L .#checks.x86_64-linux.runtime-vm-network
+nix build -L .#checks.x86_64-linux.runtime-{jupiter-disks,vm-network}
 ```
 
-It needs a Linux builder and is slow without KVM.
+They need a Linux builder and are slow without KVM. An ARM Linux builder can emulate them with
+`.extend { modules = [ ({ lib, ... }: { hostPkgs = lib.mkForce armPkgs; qemu.package = armPkgs.qemu; globalTimeout = 14400; }) ]; }`
+and `kvm` in its `system-features`. On 2026-12-23 that worked in a Nix container in Docker Desktop
+on the user's Mac.
 
 `runtime/pocket-id.sh` runs the generated Pocket ID setup and Traefik configuration against the real
 images in Docker. It checks the setup on empty, unchanged and hand-edited databases, that each app's

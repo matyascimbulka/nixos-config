@@ -5,6 +5,8 @@ let
   vms = removeAttrs jupiter.deployment.vmAddresses [ "jupiter" ];
 in
 {
+  imports = [ ./jupiter-disks.nix ];
+
   perSystem = { pkgs, system, ... }: {
     checks = lib.optionalAttrs (system == jupiter.nixpkgs.hostPlatform.system) {
       # Jupiter's real network settings and check command, with network namespaces in place of the VMs.
