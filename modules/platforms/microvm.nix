@@ -1,5 +1,5 @@
 {
-  flake.modules.nixos.microvm-guest = { config, lib, ... }: {
+  flake.modules.nixos.microvm-guest = { config, lib, pkgs, ... }: {
     options.deployment.microvm = {
       interfaceName = lib.mkOption {
         type = lib.types.str;
@@ -22,6 +22,14 @@
 
     config = {
       microvm = {
+        # microvm.nix creates images without btrfs checksums, but only those that don't exist yet.
+        preStart = lib.concatMapStrings ({ image, size, fsType, ... }: ''
+          if [ ! -e '${image}' ]; then
+            ${pkgs.coreutils}/bin/truncate -s ${toString size}M '${image}.new'
+            ${pkgs.e2fsprogs}/bin/mkfs.${fsType} -q -F '${image}.new'
+            ${pkgs.coreutils}/bin/mv '${image}.new' '${image}'
+          fi
+        '') config.microvm.volumes;
         volumes = [
           {
             image = "ssh-host-keys.img";

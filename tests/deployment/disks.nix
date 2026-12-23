@@ -1,12 +1,13 @@
 { deploymentHelpers, lib, ... }:
 let
-  inherit (deploymentHelpers) host check sameMembers;
+  inherit (deploymentHelpers) host guest check sameMembers;
   names = [ "first" "second" ];
   onBoth = test: lib.all test names;
   disk = name: host.disko.devices.disk.${name}.content.partitions;
   luks = name: host.boot.initrd.luks.devices."crypt-${name}";
   btrfsMounts = lib.filterAttrs (_: mount: mount.fsType == "btrfs") host.fileSystems;
   unlockSsh = host.boot.initrd.network.ssh;
+  images = lib.concatMap (name: (guest name).microvm.volumes) (builtins.attrNames host.microvm.vms);
 in
 {
   flake.lib.deploymentTests.disks = {
@@ -45,5 +46,8 @@ in
       (onBoth (name: (disk name).root.content.passwordFile == "/tmp/disk-passphrase"));
     scrubs-monthly = check "A monthly scrub must repair the whole filesystem."
       (let scrub = host.services.btrfs.autoScrub; in scrub.enable && scrub.interval == "monthly" && scrub.fileSystems == [ "/" ]);
+    vm-images-keep-checksums = check "VM images must be created before microvm.nix creates them without checksums."
+      (images != [ ] && lib.all (name: lib.all (volume: lib.hasInfix volume.image (guest name).microvm.preStart)
+        (guest name).microvm.volumes) (builtins.attrNames host.microvm.vms));
   };
 }
