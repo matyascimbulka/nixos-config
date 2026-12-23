@@ -2,8 +2,20 @@
 
 Last checked: 2026-12-27
 
-The new layout goes live with the reinstall in [the encryption brief](briefs/encryption.md),
-which also says in which order. Delete this note when the reinstall is done.
+The new layout and [the encrypted disks](disks.md) go live with one reinstall. Delete this note when
+it is done.
+
+## Order
+
+**User decision (2026-12-22):** three pieces, prepared in advance. Services may be offline for days.
+
+1. **Prepare**, while the old server keeps running: the age key and the secrets file below, the disk
+   passphrase, whether Anderson is the nameserver for all tailnet lookups, and step 1 of
+   [Install from scratch](../guides/deploy-server.md#install-from-scratch), which builds everything.
+2. **Install**, then prove the restart and the unlocking while there is no data to lose. These are
+   the other steps of the same guide. Hetzner's firewall must block port 2222 except while unlocking.
+3. **Bring services back** in the order of the [manual steps](../guides/manual-steps.md), with the
+   Cloudflare Tunnel only after its step 2.
 
 ## Old data
 
@@ -54,8 +66,8 @@ The image upgrades were tested in Docker on the user's Mac, not on the server. A
 - **Age key**, by the user: make a new key for `jupiter`, save it as `jupiter` in **Homelab AGE
   keys** in 1Password, replace Tycho's public key in `.sops.yaml` and re-encrypt the secrets
   file. Do this only on the new layout's branch. The live server deploys from `main` and needs
-  the `tycho` key until the reinstall. Change the path in the
-  [deploy guide](../guides/deploy-server.md#install-from-scratch).
+  the `tycho` key until the reinstall. The
+  [deploy guide](../guides/deploy-server.md#install-from-scratch) already uses `jupiter`.
 - **Secrets file**, by the user: add keys for `identity`, `access`, `matrix` and `ai`, and their
   public halves in `modules/hosts/jupiter/default.nix`. Without the last two, Matrix alerts and
   the AI gateway don't work through Teleport. `donnager-teleport-enrollment-key` is unused. The

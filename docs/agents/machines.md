@@ -7,7 +7,8 @@ Last checked: 2026-12-22
 system objects: inner system for personal devices, outer for remote servers, with distance
 and size hinting at the machine's.
 
-`jupiter` is the only server: an i7-7700 (4 cores, 8 threads), 64 GiB RAM and two 4 TB HDDs. Until the reinstall, the live server still runs the old layout
+`jupiter` is the only server: an i7-7700 (4 cores, 8 threads), 64 GiB RAM and two 4 TB HDDs, which
+are [encrypted and mirrored](disks.md). Until the reinstall, the live server still runs the old layout
 from `main`; see [Go-live of the new layout](layout-go-live.md).
 
 | VM | Runs |

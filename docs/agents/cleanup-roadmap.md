@@ -38,7 +38,7 @@ are in `AGENTS.md` and the notes next to this file.
 
 Planned in [its brief](briefs/new-layout.md) on 2026-12-22 as two parts. Part 1, the names and
 the split, is on `feat/jupiter-role-vms`. Part 2, the routed network, is on
-`feat/routed-network`. Neither is built on Linux yet. The layout goes live with the reinstall
+`feat/routed-network`. The layout goes live with the reinstall
 in brief 4. What brief 4 needs from it is in
 [Go-live of the new layout](layout-go-live.md), and the result in
 [Machines and VMs](machines.md). The findings in the rest of this file describe the live server
@@ -56,9 +56,9 @@ committed on `main`.
 
 ## 4. Encryption
 
-Planned in [its brief](briefs/encryption.md) on 2026-12-22 as two parts. Not started. Part 1,
-encryption and the reinstall, waits for part 2 of the new layout. Part 2, the disk alert, comes
-after the reinstall.
+Planned in [its brief](briefs/encryption.md) on 2026-12-22 as two parts. Part 1, encryption and
+the reinstall, is on `feat/encryption`, on top of the new layout. It has not been installed. Part 2,
+the disk alert, comes after the reinstall. The result is in [Jupiter's disks](disks.md).
 
 ## Security findings for briefs 2 to 4
 
@@ -98,7 +98,8 @@ addresses, which the Tailscale policy has to block. See
 **3. The disks aren't encrypted.** The SOPS age key and every guest volume (Teleport's CA,
 Pocket ID's database, Matrix data, AI provider logins) can be read by anyone who has a disk.
 The realistic case is a failed RAID disk that is replaced and can't be wiped. Without
-encryption, plan to rotate every secret after a disk swap.
+encryption, plan to rotate every secret after a disk swap. The reinstall fixes this; see
+[Jupiter's disks](disks.md).
 
 **8. There are no backups of state that can't be recreated.** It exists only on guest
 volumes: Matrix and MAS database passwords, MAS signing and encryption keys, Hookshot's keys,
