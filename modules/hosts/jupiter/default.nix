@@ -14,6 +14,8 @@ in
     modules.nixos.jupiter = { config, lib, ... }: {
       imports = [
         flakeConfig.flake.modules.nixos.jupiter-disko
+        flakeConfig.flake.modules.nixos.jupiter-disk-unlock
+        flakeConfig.flake.modules.nixos.jupiter-disks-command
         flakeConfig.flake.modules.nixos.jupiter-network
         flakeConfig.flake.modules.nixos.jupiter-vm-network
         flakeConfig.flake.modules.nixos.jupiter-microvms
