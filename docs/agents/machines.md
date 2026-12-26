@@ -58,7 +58,8 @@ from `main`; see [Go-live of the new layout](layout-go-live.md).
   could otherwise fake client addresses.
 - Loki takes logs, queries and deletions on one port without a login, and every VM has to send
   logs there. So a compromised VM can still read all logs and ask for deletions.
-- `check-vm-network` on Jupiter proves these rules from inside the VMs. Use it after a change to
+- `check-vm-network` on Jupiter proves these rules from inside the VMs. A blocked UDP packet gives no
+  answer, so it asks Jupiter's connection tracking which ones passed. Use it after a change to
   them. `-A` is needed, because it logs in to the VMs with your key:
   `ssh -A matyas@jupiter check-vm-network` (untested on the real server).
 - The Docker `proxy` network uses `10.88.0.0/24`. Docker picks its other networks from
