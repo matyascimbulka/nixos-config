@@ -154,7 +154,9 @@ bash
      --extra-files "$root" --target-host root@188.40.66.246
    ```
 
-   The server restarts into NixOS when it is done.
+   The server restarts into NixOS when it is done. Before that, it prints a line that starts with
+   `Jupiter's SSH key for unlocking`. Save its `SHA256:` fingerprint, so that you can recognize the
+   server when you type the disk passphrase.
 
 6. Delete the temporary copies, also if the install failed (untested):
 
@@ -171,11 +173,12 @@ bash
    ```
 
    If the server doesn't come back, the disks have no TPM key yet.
-   [Unlock Jupiter](disks.md#unlock-jupiter), then continue here.
+   [Unlock Jupiter](disks.md#unlock-jupiter), then continue here. Type the passphrase only if SSH
+   shows the fingerprint you saved in step 5.
 
 8. Prove that the encryption works while there is no data to lose (untested):
 
-   1. Check the disks. Keep the fingerprint it shows for step 4:
+   1. Check the disks. It must show the fingerprint you saved during the install:
 
       ```sh
       ssh matyas@188.40.66.246 sudo jupiter-disks check

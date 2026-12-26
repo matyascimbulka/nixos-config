@@ -203,7 +203,9 @@ in
                     "touch /mnt/etc/NIXOS",
                     "nix-env -p /mnt/nix/var/nix/profiles/system --set ${toplevel}",
                 )
-                installer.succeed("NIXOS_INSTALL_BOOTLOADER=1 nixos-enter --root /mnt -- ${toplevel}/bin/switch-to-configuration boot 2>&1", timeout=1800)
+                install_output = installer.succeed("NIXOS_INSTALL_BOOTLOADER=1 nixos-enter --root /mnt -- ${toplevel}/bin/switch-to-configuration boot 2>&1", timeout=1800)
+                fingerprint = installer.succeed("ssh-keygen -lf /mnt/var/lib/unlock-ssh/ssh_host_ed25519_key.pub").split()[1]
+                assert fingerprint in install_output, install_output
                 installer.succeed("umount /mnt/nix/store")
                 stop(installer)
 

@@ -90,6 +90,7 @@
             ${pkgs.coreutils}/bin/install -d -m 0700 ${dirOf hostKey}
             ${pkgs.coreutils}/bin/rm -f ${hostKey}
             ${pkgs.openssh}/bin/ssh-keygen -q -t ed25519 -N "" -C unlock -f ${hostKey}
+            echo "Jupiter's SSH key for unlocking: $(${pkgs.openssh}/bin/ssh-keygen -lf ${hostKey}.pub)"
           fi
         '';
         activationScripts.unlock-host-key = "${config.system.build.create-unlock-host-key}";

@@ -119,7 +119,8 @@ unlock and network modules on two virtual disks with a virtual TPM, and boots as
 - that one disk alone waits, and starts only after a `yes`;
 - the repair of a disk that comes back;
 - a disk replacement that is interrupted three times, then a start from either disk;
-- that `jupiter-disks check` notices faults, and that `erase-keys` works.
+- that `jupiter-disks check` notices faults, and that `erase-keys` works;
+- that the installation shows the fingerprint of the SSH key for unlocking.
 
 The Nix store comes from the test's host, so it doesn't cover nixos-anywhere or a full
 installation.
