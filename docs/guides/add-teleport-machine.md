@@ -65,6 +65,8 @@ Use a new key for every machine.
    rm "$HOME/teleport-enrollment/example.key"
    ```
 
+   If you made the key on `ingress`, delete the folder you mounted there instead.
+
 ## 3. Add a machine outside this server
 
 Use this for a machine that Jupiter doesn't run.
@@ -117,12 +119,24 @@ Use this for a machine that Jupiter doesn't run.
    Keep `/var/lib/teleport` on permanent storage, separate from the key.
 
 5. Deploy the machine, run the checks from step 5 above, and check again after a
-   restart. If it doesn't join, read `journalctl -u teleport` on the machine.
+   restart. Log in as `matyas@example`, because only Jupiter's VMs have `.jupiter` in their
+   Teleport name. If it doesn't join, read `journalctl -u teleport` on the machine.
 
 A machine added this way is stored only in Teleport. After a reinstall of the
 server, register it again with step 3.
 
-If a key leaks or you retire a machine, remove its token by
-running `sudo docker exec teleport-control-plane /usr/local/bin/tctl rm token/example-node`
-on `access`. That stops new joins, but doesn't log out a machine
-that has already joined.
+## 4. Block a leaked key or retire a machine
+
+1. If this repository manages the machine, remove its public key from
+   `deployment.teleportEnrollmentPublicKeys` in `modules/hosts/jupiter/default.nix`,
+   [deploy](deploy-server.md#update-the-running-server) and restart `access`. Otherwise
+   `access` creates the token again whenever it starts, and the old key works again.
+
+2. Delete the token on `access`:
+
+   ```sh
+   ssh -J matyas@jupiter matyas@access.jupiter.internal.cimbulka.net \
+     sudo docker exec teleport-control-plane /usr/local/bin/tctl rm token/example-node
+   ```
+
+That stops new joins, but doesn't log out a machine that has already joined.
