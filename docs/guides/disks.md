@@ -110,4 +110,5 @@ cancel the server:
 ssh -t matyas@jupiter sudo jupiter-disks erase-keys
 ```
 
-Then turn the server off.
+If a disk is missing, the command says so and that disk keeps its keys, so the passphrase can still
+open it. Then turn the server off.

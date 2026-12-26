@@ -101,16 +101,19 @@
           }
 
           erase_keys() {
-            local name
+            local name missing=""
             echo "This erases the keys of these disks:"
             for name in "''${names[@]}"; do
-              if [ -e "$(part "$name" root)" ]; then describe "$(disk_of "$(part "$name" root)")"; fi
+              if [ -e "$(part "$name" root)" ]; then describe "$(disk_of "$(part "$name" root)")"; else missing=$name; fi
             done
+            if [ -n "$missing" ]; then echo "The $missing disk is missing and keeps its keys. If you still have it, connect it first."; fi
             echo "After the server is off, nobody can read them again, also not with the passphrase."
             confirm erase
+            missing=
             for name in "''${names[@]}"; do
-              if [ -e "$(part "$name" root)" ]; then cryptsetup luksErase --batch-mode "$(part "$name" root)"; fi
+              if [ -e "$(part "$name" root)" ]; then cryptsetup luksErase --batch-mode "$(part "$name" root)"; else missing=$name; fi
             done
+            [ -z "$missing" ] || fail "The $missing disk still has its keys, so the passphrase can still open it. The other disk's keys are gone."
             echo "The keys are gone. Jupiter runs until you turn it off, and never starts again."
           }
 

@@ -354,8 +354,8 @@ in
                 machine.succeed("grep written-alone /home/alone")
                 assert client.succeed("awk '{ print $3 }' /tmp/known_hosts").strip() not in unlock_key
 
-            with subtest("the erase command makes the disk unreadable"):
-                machine.succeed("echo erase | jupiter-disks erase-keys")
+            with subtest("the erase command makes the disk unreadable and reports the missing one"):
+                fails_with(machine, "echo erase | jupiter-disks erase-keys", "The first disk still has its keys")
                 machine.fail(f"printf %s '{passphrase}' | cryptsetup open --test-passphrase --key-file - /dev/disk/by-partlabel/disk-second-root")
                 fails_with(machine, "jupiter-disks check", "doesn't open with the TPM")
           '';
