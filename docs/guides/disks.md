@@ -29,8 +29,8 @@ Do this when Jupiter doesn't come back after a restart.
    ```
 
    If SSH shows a fingerprint it doesn't know, compare it with the one you saved.
-3. If a disk is missing, it tells you after about 20 seconds. Type `yes` to start with the other
-   one. This counts only for this start.
+3. If a disk is missing or its replacement isn't finished, it tells you after about 20 seconds. Type
+   `yes` to start anyway. This counts only for this start.
 4. Block port 2222 again.
 
 If Jupiter asks for the passphrase every time, the TPM lost its keys or is turned off, for example
@@ -58,7 +58,7 @@ Don't deploy while a disk is missing, because the boot files can't be installed 
    number, because the other disk has your only copy.** Turn Jupiter off and ask Hetzner to replace
    the broken disk. Nobody can read the old one without this server.
 2. [Unlock Jupiter](#unlock-jupiter) and start it with one disk.
-3. Find the new disk. It is the one without `crypt` below it:
+3. Find the new disk. It is the one without `crypt` below it. Note its serial number:
 
    ```sh
    ssh matyas@jupiter lsblk -o NAME,TYPE,MODEL,SERIAL,SIZE
@@ -70,8 +70,14 @@ Don't deploy while a disk is missing, because the boot files can't be installed 
    ssh -t matyas@jupiter sudo jupiter-disks replace /dev/sdX
    ```
 
-   Copying can take hours. If it stops, run the same command again. When it says
+   Copying can take hours. Before it starts, the command makes a new SSH key for unlocking and shows
+   its fingerprint. Save that. If the copying stops, run the same command again. When it says
    **All checks passed**, the new disk opens with the TPM too.
+
+   If Jupiter restarts before that, it waits for you. Forget its old SSH key with
+   `ssh-keygen -R '[188.40.66.246]:2222'`, then [unlock it](#unlock-jupiter) and compare the
+   fingerprint with the last one the command showed. Find the new disk by its serial number, because
+   its name can change, and run the command again.
 5. Jupiter now has a new SSH key for unlocking. Replace the old one while you can still ask
    Jupiter for it:
 

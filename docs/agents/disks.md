@@ -47,7 +47,8 @@ The user's side is in [the disks guide](../guides/disks.md). The code is `disko.
   no link for that ID, so `disko.nix` adds a udev rule and the installer gets a symlink.
 - udev holds back an incomplete btrfs RAID, so a start with one disk waits forever. `unlock` mounts
   it once with `degraded`. After that the kernel reports it as complete, and the normal start
-  continues.
+  continues. The same happens after a restart during `replace`, when both disks are open but btrfs
+  still counts the old one, so `unlock` asks btrfs instead of counting disks.
 - After a start with one disk, new data can have a single copy. A scrub doesn't add the second one,
   so both `replace` and the repair in the guide also run a balance.
 - `replace` removes the missing disk from the RAID last, so an interrupted run still counts as

@@ -322,6 +322,13 @@ in
                     machine.succeed("cat /run/replace.log; rm /run/replace.log; systemctl reset-failed replace || true")
                 fails_with(machine, "jupiter-disks check", "isn't on both encrypted disks")
 
+            with subtest("a restart during the replacement needs a person, and the replacement can be run again"):
+                stop(machine)
+                machine = boot([FIRST, SPARE])
+                client.succeed("rm -f /tmp/known_hosts")
+                start_with_one_disk(machine)
+                spare = machine.succeed("realpath /dev/disk/by-id/ata-*_NEWDISK1").strip()
+
             with subtest("the replacement restores two copies and gives the new disk a key"):
                 output = machine.succeed(f"printf '{passphrase}\\n' | jupiter-disks replace {spare} 2>&1", timeout=1800)
                 print(output)

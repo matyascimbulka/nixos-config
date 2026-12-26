@@ -26,7 +26,8 @@
           for name in $names; do
             if [ -e "/dev/mapper/crypt-$name" ]; then opened="$opened $name"; fi
           done
-          if [ -n "$opened" ] && [ "$opened" != " $names" ] && [ "$opened" = "$before" ]; then
+          # During a replacement, both disks can be open while btrfs still misses the old one.
+          if [ -n "$opened" ] && [ "$opened" = "$before" ] && ! btrfs device ready "/dev/mapper/crypt-''${opened##* }" 2>/dev/null; then
             waited_seconds=$((waited_seconds + 1))
           else
             waited_seconds=0
@@ -35,10 +36,15 @@
           if [ $waited_seconds -lt $ask_after_seconds ]; then continue; fi
           waited_seconds=0
 
-          echo "Only these disks opened:$opened. The data isn't complete on them."
-          echo "If you start anyway, new data has no second copy until you replace the missing disk."
+          if [ "$opened" = " $names" ]; then
+            echo "Both disks opened, but the replacement of a disk isn't finished."
+            echo "If you start anyway, run 'jupiter-disks replace' again to finish it."
+          else
+            echo "Only these disks opened:$opened. The data isn't complete on them."
+            echo "If you start anyway, new data has no second copy until you replace the missing disk."
+          fi
           stty echo
-          read -rp "Type yes to start with one disk: " answer || exit 1
+          read -rp "Type yes to start without the missing disk: " answer || exit 1
           stty -echo
           if [ "$answer" != yes ]; then continue; fi
 
