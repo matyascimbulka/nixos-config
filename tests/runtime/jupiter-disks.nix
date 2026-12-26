@@ -317,7 +317,9 @@ in
                         f" -p StandardError=inherit /run/current-system/sw/bin/jupiter-disks replace {spare}",
                     )
                     machine.wait_until_succeeds(reached, timeout=900)
-                    machine.succeed("systemctl kill -s KILL replace; cat /run/replace.log; rm /run/replace.log; systemctl reset-failed replace || true")
+                    machine.succeed("systemctl kill -s KILL replace")
+                    machine.wait_until_succeeds("systemctl show -P ActiveState replace | grep -qx -e failed -e inactive", timeout=900)
+                    machine.succeed("cat /run/replace.log; rm /run/replace.log; systemctl reset-failed replace || true")
                 fails_with(machine, "jupiter-disks check", "isn't on both encrypted disks")
 
             with subtest("the replacement restores two copies and gives the new disk a key"):
