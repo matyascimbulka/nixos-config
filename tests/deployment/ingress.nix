@@ -43,13 +43,15 @@ in
       source = host.sops.secrets.cloudflare-tunnel-token.path;
       consumedPaths = [ ingress.deployment.cloudflare-tunnel.tokenFile ];
     };
-    traefik-exposure-is-explicit = check "Ingress must explicitly permit 80/443/8080 on LAN and Tailscale for the current debugging policy."
-      (sameMembers (builtins.attrNames ingress.deployment.traefik.portsByInterface) [ lan "tailscale0" ]
+    traefik-exposure-is-explicit = check "Ingress must explicitly permit 80/443/8080 on LAN and Tailscale for the current debugging policy, and the public entry point only to itself."
+      (sameMembers (builtins.attrNames ingress.deployment.traefik.portsByInterface) [ lan "tailscale0" "lo" ]
+        && ingress.deployment.traefik.portsByInterface.lo == [ 8443 ]
+        && lib.hasInfix ''tcp dport 8443 iifname != { "lo" } counter drop'' ingress.networking.nftables.tables.traefik-exposure.content
         && sameMembers ingress.deployment.traefik.portsByInterface.${lan} [ 80 443 8080 ]
         && sameMembers ingress.deployment.traefik.portsByInterface.tailscale0 [ 80 443 8080 ]
         && lib.all (port: builtins.elem port (tcpPorts ingress lan) && builtins.elem port (tcpPorts ingress "tailscale0")) [ 80 443 8080 ]);
     traefik-publication-matches-exposure = check "Traefik must publish exactly the deployment-approved host ports."
-      (sameMembers containers.traefik.ports [ "80:80" "443:443" "8080:8080" ]
+      (sameMembers containers.traefik.ports [ "80:80" "443:443" "8080:8080" "127.0.0.1:8443:8443" ]
         && ingress.networking.nftables.tables ? traefik-exposure
         && lib.hasInfix "priority -110" ingress.networking.nftables.tables.traefik-exposure.content);
     traefik-has-no-docker-access = check "Traefik must take every route from its file configuration, without the Docker socket."
@@ -65,13 +67,18 @@ in
         && http.services.grafana.loadBalancer.servers == [{
           url = "http://${internalHost monitoring}:${toString monitoring.services.grafana.settings.server.http_port}";
         }]);
-    routes-match-public-domains = check "Every router must use HTTPS and the domain its application is configured with."
+    public-routes-are-listed = check "The internet may reach only these routes. Every other route must stay private."
+      (let on = entryPoint: builtins.attrNames (lib.filterAttrs (_: router: builtins.elem entryPoint router.entryPoints) http.routers); in
+        on "tunnel" == [ "element-web" "grafana" "mas" "mas-compat" "matrix-client-discovery" "pocket-id-public" "synapse" "teleport-control-plane" ]
+        && on "websecure" == lib.remove "pocket-id-public" (builtins.attrNames http.routers));
+    routes-match-public-domains = check "Every router must use an HTTPS entry point and the domain its application is configured with."
       (let
         inherit (http) routers;
         matrixHost = "Host(`${matrix.deployment.synapse.domain}`)";
-      in lib.all (router: router.entryPoints == [ "websecure" ] && http.services ? ${router.service}) (builtins.attrValues routers)
+      in lib.all (router: lib.all (entryPoint: builtins.elem "--entrypoints.${entryPoint}.http.tls=true" containers.traefik.cmd) router.entryPoints && http.services ? ${router.service}) (builtins.attrValues routers)
         && lib.mapAttrs (_: router: router.rule) routers == {
           pocket-id = "Host(`${identity.deployment.pocket-id.domain}`)";
+          pocket-id-public = "Host(`${identity.deployment.pocket-id.domain}`) && !PathPrefix(`/api/admin`) && !PathPrefix(`/api/signup/setup`) && !PathRegexp(`(?i)%2f`)";
           teleport-control-plane = "Host(`${access.deployment.teleport-control-plane.domain}`)";
           grafana = "Host(`${monitoring.deployment.grafana.domain}`)";
           ai-gateway = "Host(`${ai.deployment.ai-gateway.host}`)";

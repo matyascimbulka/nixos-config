@@ -14,8 +14,13 @@
       alloyIntegrationEnabled =
         config.services.alloy.enable && !config.deployment.traefik.overrideAlloyIntegration;
 
+      knownPorts = [ 80 443 8080 8443 ];
       exposedPorts = lib.unique (
         lib.concatLists (builtins.attrValues config.deployment.traefik.portsByInterface)
+      );
+
+      interfacesFor = port: builtins.attrNames (
+        lib.filterAttrs (_: ports: builtins.elem port ports) config.deployment.traefik.portsByInterface
       );
 
       exposureRules =
@@ -23,16 +28,14 @@
           (
             port:
             let
-              interfaces = builtins.attrNames (
-                lib.filterAttrs (_: ports: builtins.elem port ports) config.deployment.traefik.portsByInterface
-              );
+              interfaces = interfacesFor port;
               interfaceMatch = lib.optionalString (interfaces != [ ]) (
                 "iifname != { " + lib.concatMapStringsSep ", " builtins.toJSON interfaces + " } "
               );
             in
             "fib daddr type local ct direction original tcp dport ${toString port} ${interfaceMatch}counter drop"
           )
-          [ 80 443 8080 ];
+          knownPorts;
     in
     {
       options.deployment.traefik = {
@@ -40,10 +43,10 @@
           default = throw "Set deployment.traefik.portsByInterface explicitly; use {} to publish no ports.";
           type = lib.types.attrsOf (
             lib.types.listOf (
-              lib.types.enum [ 80 443 8080 ]
+              lib.types.enum knownPorts
             )
           );
-          description = "Traefik TCP ports permitted on each incoming interface. Port 8080 serves administration and metrics.";
+          description = "Traefik TCP ports permitted on each incoming interface. Port 8080 serves administration and metrics. Port 8443 is the `tunnel` entry point, for routes the internet may reach; permit it only on `lo` when the tunnel connector runs on this machine.";
         };
 
         dnsServer = lib.mkOption {
@@ -133,7 +136,7 @@
 
           environmentFiles = [ config.deployment.traefik.environmentFile ];
 
-          ports = map (port: "${toString port}:${toString port}") exposedPorts;
+          ports = map (port: "${lib.optionalString (interfacesFor port == [ "lo" ]) "127.0.0.1:"}${toString port}:${toString port}") exposedPorts;
 
           cmd = [
             "--log.level=INFO"
@@ -152,6 +155,9 @@
             "--entrypoints.websecure.address=:443"
             "--entrypoints.websecure.http.tls=true"
             "--entrypoints.websecure.http.tls.certresolver=letsencrypt"
+            "--entrypoints.tunnel.address=:8443"
+            "--entrypoints.tunnel.http.tls=true"
+            "--entrypoints.tunnel.http.tls.certresolver=letsencrypt"
 
             "--certificatesresolvers.letsencrypt.acme.email=${config.deployment.traefik.acmeEmail}"
             "--certificatesresolvers.letsencrypt.acme.storage=/letsencrypt/acme.json"

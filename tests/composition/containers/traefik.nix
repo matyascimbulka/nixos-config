@@ -39,7 +39,7 @@ in
       (let empty = extend active { deployment.traefik.portsByInterface = lib.mkForce {}; };
        in (container empty).ports == [] && empty.config.networking.firewall.interfaces == {}
          && lib.all (port: lib.hasInfix "tcp dport ${toString port} counter drop"
-           empty.config.networking.nftables.tables.traefik-exposure.content) [ 80 443 8080 ]);
+           empty.config.networking.nftables.tables.traefik-exposure.content) [ 80 443 8080 8443 ]);
     publishes-only-selected-ports = check "Traefik should publish the unique union of explicitly permitted ports."
       (lib.sort builtins.lessThan (container active).ports == [ "443:443" "8080:8080" "80:80" ]);
     firewall-follows-per-interface-selection = check "Traefik firewall openings should preserve per-interface port selection."
@@ -51,6 +51,14 @@ in
         && lib.hasInfix ''tcp dport 443 iifname != { "tailscale0" } counter drop'' restricted.config.networking.nftables.tables.traefik-exposure.content
         && lib.hasInfix "tcp dport 8080 counter drop" restricted.config.networking.nftables.tables.traefik-exposure.content
         && lib.hasInfix "priority -110" restricted.config.networking.nftables.tables.traefik-exposure.content);
+    tunnel-port-can-stay-on-the-machine = check "The tunnel entry point should use HTTPS, and its port should be reachable only from the machine itself when only `lo` is selected."
+      (let
+        tunnel = extend active { deployment.traefik.portsByInterface.lo = [ 8443 ]; };
+        port = "--entrypoints.tunnel.address=:8443";
+      in lib.all (flag: builtins.elem flag (container tunnel).cmd)
+          [ port "--entrypoints.tunnel.http.tls=true" "--entrypoints.tunnel.http.tls.certresolver=letsencrypt" ]
+        && builtins.elem "127.0.0.1:8443:8443" (container tunnel).ports
+        && lib.hasInfix ''tcp dport 8443 iifname != { "lo" } counter drop'' tunnel.config.networking.nftables.tables.traefik-exposure.content);
     uses-runtime-secret-reference = check "Traefik should consume the supplied credential file without owning delivery."
       ((container active).environmentFiles == [ "/run/test-secrets/cloudflare.env" ]
         && !(active.config.systemd.services.docker-traefik.serviceConfig ? ImportCredential));
