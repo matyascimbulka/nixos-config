@@ -37,13 +37,13 @@ The user's guide is [Add a machine to Teleport](../guides/add-teleport-machine.m
 After a change, check `tsh ls`, log in to each machine as `matyas`, and check that a machine
 reconnects after a restart. `journalctl -u teleport` has the agent's errors.
 
-## Doesn't start on an empty server
+## Startup resources and built-in roles
 
-Found on 2026-12-27 by starting the control plane in Docker with this repository's settings and an
-empty data folder. It stops with `role editor is not found`, on 18.11.10 and 19.0.2. The `matyas`
-user in the startup resources has the built-in roles `editor` and `auditor`, and Teleport creates
-those only after it has applied the startup resources. A server that has run before isn't affected.
+Teleport creates its built-in roles, such as `editor`, only after it has applied the startup
+resources. A startup user with one of them stops an empty server with `role editor is not found`.
+So every role of a startup user has to be in the startup resources too, and a test checks this. The
+order inside the list doesn't matter.
 
-**User decision (2026-12-27):** no fix with the image upgrades, because it looked like too much
-complexity for an edge case. Two things worked in the test: creating the user with `tctl create -f`
-after the start, and starting once without the user before adding it back.
+**User decision (2026-12-27):** `matyas` has our own `matyas-admin` role in place of `editor` and
+`auditor`. It allows every admin action, which gives little extra power, because `editor` can change
+roles, including its own.

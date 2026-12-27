@@ -11,11 +11,6 @@ reinstall is done.
 **User decision (2026-12-22):** nothing moves. The reinstall deletes all data on the old server,
 because it holds nothing the user wants to keep, and every VM starts empty.
 
-## Teleport doesn't start on an empty server
-
-Not fixed, and it blocks the reinstall. See
-[the Teleport note](teleport.md#doesnt-start-on-an-empty-server).
-
 ## Check the VM network
 
 After the reinstall, run `ssh -A matyas@jupiter check-vm-network` when all VMs are up. It proves

@@ -61,12 +61,22 @@ in
         metadata.name = "matyas-ssh";
         spec.allow = { logins = [ "matyas" ]; node_labels."*" = "*"; };
       } startupResources);
-    teleport-declares-matyas-role-assignments = check "Declare Matyas's existing roles, Grafana MCP dashboard edit access and AI gateway access without managing auth secrets."
+    startup-users-need-only-declared-roles = check "Every role of a startup user must be declared too, because Teleport creates its built-in roles only after applying these resources and stops on an empty server."
+      (let ofKind = kind: builtins.filter (resource: resource.kind == kind) startupResources;
+      in lib.subtractLists (map (role: role.metadata.name) (ofKind "role")) (lib.concatMap (user: user.spec.roles) (ofKind "user")) == [ ]);
+    teleport-declares-matyas-admin-role = check "Matyas's admin role must allow every admin action."
+      (builtins.elem {
+        kind = "role";
+        version = "v7";
+        metadata.name = "matyas-admin";
+        spec.allow.rules = [{ resources = [ "*" ]; verbs = [ "*" ]; }];
+      } startupResources);
+    teleport-declares-matyas-role-assignments = check "Declare Matyas's admin and SSH roles, Grafana MCP dashboard edit access and AI gateway access without managing auth secrets."
       (builtins.filter (resource: resource.kind == "user") startupResources == [{
         kind = "user";
         version = "v2";
         metadata.name = "matyas";
-        spec.roles = [ "editor" "auditor" "matyas-ssh" "grafana-mcp-repo" "ai-gateway" ];
+        spec.roles = [ "matyas-admin" "matyas-ssh" "grafana-mcp-repo" "ai-gateway" ];
       }]);
     enrolled-machines-match-their-tokens = check "Every machine with a key must match its startup token and keep a durable identity."
       (let

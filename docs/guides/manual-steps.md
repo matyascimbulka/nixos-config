@@ -94,10 +94,6 @@ empties. **Not automated yet:** Pocket ID has an admin API that can create clien
 
 **When:** after every reinstall.
 
-> **Doesn't work yet:** on an empty server, Teleport stops with `role editor is not found`, so
-> there is no `matyas` user to sign in with. The
-> [Teleport note](../agents/teleport.md#doesnt-start-on-an-empty-server) explains why.
-
 1. Log in to the `access` VM through Jupiter and make a sign-up link for the `matyas` user,
    which the deploy has already created:
 

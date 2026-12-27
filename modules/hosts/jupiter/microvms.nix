@@ -275,10 +275,16 @@ in
                 node_labels."*" = "*";
               };
             } {
+              # Teleport creates its built-in editor and auditor roles only after applying these resources, so an empty server can't use them here.
+              kind = "role";
+              version = "v7";
+              metadata.name = "matyas-admin";
+              spec.allow.rules = [{ resources = [ "*" ]; verbs = [ "*" ]; }];
+            } {
               kind = "user";
               version = "v2";
               metadata.name = "matyas";
-              spec.roles = [ "editor" "auditor" "matyas-ssh" ] ++ lib.optional grafanaMcpEnabled "grafana-mcp-repo"
+              spec.roles = [ "matyas-admin" "matyas-ssh" ] ++ lib.optional grafanaMcpEnabled "grafana-mcp-repo"
                 ++ lib.optional aiEnabled "ai-gateway";
             }] ++ tokens ++ grafanaMcpResources ++ hookshotResources ++ aiResources;
           };
