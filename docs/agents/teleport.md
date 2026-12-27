@@ -1,11 +1,13 @@
 # Teleport
 
-Last checked: 2026-12-22
+Last checked: 2026-12-27
 
 The user's guide is [Add a machine to Teleport](../guides/add-teleport-machine.md).
 
 - The control plane runs in Docker on the `access` VM. Each machine, `access` included, runs a
   native agent that connects to `teleport.cimbulka.net:443`. There is no enrollment broker.
+- The control plane runs Teleport 19. The agents and `tbot` stay on nixpkgs' version 18, because
+  nixpkgs has no 19. Teleport supports agents one major version behind the server, not ahead of it.
 - `modules/hosts/jupiter/microvms.nix` creates a `<machine>-node` token for each public key in
   `deployment.teleportEnrollmentPublicKeys`. `access` applies the tokens when it starts, so it
   restarts before a machine with a new key. Don't run `tctl create` for these machines.
@@ -34,3 +36,14 @@ The user's guide is [Add a machine to Teleport](../guides/add-teleport-machine.m
 
 After a change, check `tsh ls`, log in to each machine as `matyas`, and check that a machine
 reconnects after a restart. `journalctl -u teleport` has the agent's errors.
+
+## Doesn't start on an empty server
+
+Found on 2026-12-27 by starting the control plane in Docker with this repository's settings and an
+empty data folder. It stops with `role editor is not found`, on 18.11.10 and 19.0.2. The `matyas`
+user in the startup resources has the built-in roles `editor` and `auditor`, and Teleport creates
+those only after it has applied the startup resources. A server that has run before isn't affected.
+
+**User decision (2026-12-27):** no fix with the image upgrades, because it looked like too much
+complexity for an edge case. Two things worked in the test: creating the user with `tctl create -f`
+after the start, and starting once without the user before adding it back.

@@ -20,7 +20,7 @@ docker run --rm \
   --add-host=teleport.cimbulka.net:100.119.128.83 \
   --mount "type=bind,source=$HOME/teleport-enrollment,target=/keys" \
   --entrypoint /usr/local/bin/tbot \
-  public.ecr.aws/gravitational/teleport-distroless:18.11.10 \
+  public.ecr.aws/gravitational/teleport-distroless:19.0.2 \
   keypair create --proxy-server=teleport.cimbulka.net:443 \
   --static --static-key-path="/keys/$name.key"
 ```
