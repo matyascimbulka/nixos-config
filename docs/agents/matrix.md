@@ -9,7 +9,7 @@ The move from Synapse's own login to MAS is finished.
   The homeserver is `https://matrix.cimbulka.net` and MAS is `https://mas.cimbulka.net`.
 - Pocket ID is the only way to sign in. Password login and federation are off.
 - `mas.providerId` in `modules/microvms/matrix.nix` is the last part of the callback URL
-  registered in Pocket ID. Changing it breaks sign-in until the client is updated.
+  in `modules/microvms/identity.nix`. Change both together. A test compares them.
 - MAS takes the Matrix username from Pocket ID's `preferred_username`. Hookshot's operator
   is `@matyas:cimbulka.net`.
 - Synapse and MAS share one PostgreSQL 18 (`modules/containers/postgres.nix`) in

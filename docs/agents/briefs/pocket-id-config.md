@@ -20,7 +20,7 @@ Done when:
 - `jupiter` and its VMs build, and all suites pass.
 
 ## Constraints
-- Public: `id`, `teleport`, `grafana`, `matrix`, `mas`, `element` and Matrix discovery on `cimbulka.net`. Private: `ai`, and `/api/admin` on `id`. Signing in to a public site works without Tailscale.
+- Public: `id`, `teleport`, `grafana`, `matrix`, `mas`, `element` and Matrix discovery on `cimbulka.net`. Private: `ai`, and `/api/admin` and `/api/signup/setup` on `id`. Signing in to a public site works without Tailscale.
 - A route is private unless the configuration makes it public. Only the tunnel on `ingress` can reach the public entry point.
 - The setup never deletes a person or changes an undeclared person's groups. If `matyas` exists with another ID, it fails with a clear message.
 - After every run, each app has exactly one secret, the generated one, also when Pocket ID's database is older than the secret.
@@ -62,3 +62,11 @@ Done when:
 - `tests/deployment/ingress.nix` expects one entry point, and other tests expect the three SOPS secrets and `grafan-admin`, so they change on purpose.
 
 ## Changes
+- 2026-12-27: Built on `feat/pocket-id-config`, from `feat/image-upgrades` at `788df09910e9698426b2b816d18568de0d9c8e7e`.
+- 2026-12-27: The user approved the design, with the groups, people and apps as `deployment.pocket-id` options. They also approved hiding `/api/signup/setup`, which creates the first admin, from the internet. Constraint edited.
+- 2026-12-27: Answered: the setup adds the declared secret again and then deletes all others, because Pocket ID accepts the same secret twice. Checked every step against a local 3.4.0: the app's secret works the whole time.
+- 2026-12-27: Answered: MAS uses PKCE, and so do Grafana and LiteLLM, so all three apps require it. Signed in as `matyas` in Docker with the generated settings: Grafana gave the Admin role and LiteLLM `proxy_admin`. MAS got through Pocket ID, but the lab had no Synapse, so creating the Matrix account is untested. A person without groups was refused by Grafana and the AI gateway, and let through to MAS.
+- 2026-12-27: Answered: only `ingress` itself reaches port 8443. Checked in Docker with the generated rule, against another container and another machine. After that check, the port was also bound to `127.0.0.1`, which wasn't checked again in Docker. The check through the real tunnel is in the [go-live](../layout-go-live.md).
+- 2026-12-27: Found: `/api%2Fadmin/users` got past a plain path check, because Pocket ID decodes the slash. The public route now refuses encoded slashes.
+- 2026-12-27: The deployment and composition suites and `tests/runtime/pocket-id.sh` pass. `build-all` built Jupiter, its seven VMs and Home Manager in an x86-64 Linux container. `runtime-vm-network` passed as an aarch64 copy without KVM. It first failed, because `check-vm-network` expected to reach the tunnel's port from outside `ingress`, so that port is now published on `127.0.0.1` only. Nothing is deployed. Not tested: the setup on NixOS, the real tunnel, adding a passkey and real email.
+- 2026-12-27: Found by reading, not tested or fixed: nothing makes Traefik trust the visitor's address that `cloudflared` passes on, so Pocket ID probably counts everyone who comes through the tunnel as one address. A stranger could then use up the sign-in limit for all of them. The old tunnel address on port 443 had the same gap.

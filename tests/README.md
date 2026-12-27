@@ -54,9 +54,10 @@ the `guests` group. Machine suites own the other deployment relationships:
   allowed connection. A new connection between VMs has to be added to its `policy`.
 - `dns.nix`: Tailscale credentials, DNS/metrics exposure, resolver settings, and public versus
   internal DNS destinations.
-- `ingress.nix`: Traefik, Tunnel and Tailscale credentials, exposure, and every route compared
-  with the domain and published port of the VM that serves it.
-- `identity.nix`: Pocket ID's credentials, storage, published ports and telemetry.
+- `ingress.nix`: Traefik, Tunnel and Tailscale credentials, exposure, which routes the internet can
+  reach, and every route compared with the domain and published port of the VM that serves it.
+- `identity.nix`: Pocket ID's credentials, storage, published ports and telemetry, and its groups,
+  people and apps compared with the VMs that use them.
 - `access.nix`: Teleport's storage and origin certificate, enrollment of every machine, and
   the resources it applies.
 - `matrix.nix`: Element, Synapse, MAS and Hookshot, their shared private PostgreSQL and storage.
@@ -119,6 +120,15 @@ nix build -L .#checks.x86_64-linux.runtime-vm-network
 ```
 
 It needs a Linux builder and is slow without KVM.
+
+`runtime/pocket-id.sh` runs the generated Pocket ID setup and Traefik configuration against the real
+images in Docker. It checks the setup on empty, unchanged and hand-edited databases, that each app's
+secret works, and which addresses the internet can reach. It isn't part of `nix flake check`, because
+it needs Docker and downloads the images. It removes its containers when it ends.
+
+```sh
+tests/runtime/pocket-id.sh
+```
 
 ## Composition tests
 

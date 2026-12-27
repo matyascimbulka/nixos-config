@@ -4,7 +4,7 @@ Last checked: 2026-12-22
 
 LiteLLM on the `ai` VM (`modules/containers/ai-gateway.nix`) serves Claude Code and Codex
 from the user's own subscriptions. Setup by hand is in the user's
-[manual steps](../guides/manual-steps.md#5-sign-in-to-the-ai-subscriptions).
+[manual steps](../guides/manual-steps.md#4-sign-in-to-the-ai-subscriptions).
 
 ## Design
 
@@ -28,18 +28,16 @@ from the user's own subscriptions. Setup by hand is in the user's
 
 ## State outside this repository
 
-A reinstall keeps these. Recreate them only if they are lost.
+A reinstall keeps this.
 
-- **Cloudflare Tunnel** (managed in the dashboard, connector on `ingress`): public
-  hostname `ai.cimbulka.net`, service `https://ingress.jupiter.internal.cimbulka.net:443`, with
-  **HTTP Host Header** and **Origin Server Name** set to `ai.cimbulka.net` and origin TLS
-  verification on. Check that the origin resolves before publishing the hostname.
-- **Cloudflare Access**: a policy that allows only the user's identity on that hostname.
 - **Tailscale policy**: only trusted clients may reach `ingress` on TCP 443. A narrow
   grant doesn't override a broad one, 443 also serves the other sites, and grants can't
   tell HTTP paths apart.
 
 ## Access paths
+
+**User decision (2026-12-27):** the gateway isn't on the internet, because the user doesn't need it
+there. It is reachable only over Tailscale or Teleport.
 
 - Tailnet clients resolve `ai.cimbulka.net` to `ingress` through the DNS VM.
 - Teleport users outside the tailnet run `tsh proxy app ai-gateway`. The agent on `ai` serves
@@ -63,11 +61,10 @@ reusable Tailscale credential.
 
 Building the `ai` VM doesn't pull or start the container images, so check on the live system:
 
-- `https://ai.cimbulka.net/` redirects to `/ui` and goes straight to Pocket ID, from the
-  tailnet and through Cloudflare with Tailscale off. Cloudflare Access must stop
-  unauthenticated requests first.
-- The user has the `proxy_admin` role and can list, create and revoke keys. Another
-  Pocket ID user is refused. The master key works for the API.
+- `https://ai.cimbulka.net/` redirects to `/ui` and goes straight to Pocket ID from the
+  tailnet. With Tailscale off it doesn't open.
+- The user has the `proxy_admin` role and can list, create and revoke keys. A
+  Pocket ID user outside the `ai-gateway` group is refused. The master key works for the API.
 - A streaming tool call works on both routes, again after a restart, and after the OAuth
   tokens refresh.
 - It still works from a device that isn't signed in to either provider, and a failed

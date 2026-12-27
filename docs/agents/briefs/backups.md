@@ -39,7 +39,7 @@ Done when: `jupiter` builds, the test suites pass, and one packaged command, rea
 - The encryption password and Jupiter's SSH key for the box are in the secrets file. The password is also its own item in 1Password, so a restore needs neither Jupiter nor this repository. A key made on Jupiter would have to be added to the box again after every reinstall.
 - Restore a missing volume automatically before its VM starts, and create it empty only if the latest backup doesn't have it, because the user wants a later reinstall to bring the data back by itself. It also avoids starting an empty Pocket ID, where the first visitor can become admin.
 - One command restores on purpose: a chosen VM from a chosen backup, or empty. It is needed because deleting an image no longer resets a VM, and because after a break-in the latest backup may be compromised.
-- One alert, "no successful backup for 2 days", goes to Matrix, because it covers every cause and ignores a single missed night. It is defined in this repository and uses the Matrix contact point from manual step 8, so it reaches nobody before that step.
+- One alert, "no successful backup for 2 days", goes to Matrix, because it covers every cause and ignores a single missed night. It is defined in this repository and uses the Matrix contact point from manual step 7, so it reaches nobody before that step.
 - One PR, because creating, backing up and restoring volumes can only be checked together.
 
 ## Rejected
