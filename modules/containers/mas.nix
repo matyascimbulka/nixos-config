@@ -61,7 +61,7 @@
 
         virtualisation.oci-containers.containers = {
           mas = {
-            image = "ghcr.io/element-hq/matrix-authentication-service:1.29.0";
+            image = "ghcr.io/element-hq/matrix-authentication-service:1.31.1";
             networks = [ "proxy" "mas-db" ];
             dependsOn = [ "mas-postgres" ];
             volumes = [ "${runtime}/app:${runtime}:ro" ];

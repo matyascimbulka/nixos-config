@@ -28,7 +28,7 @@
         ];
 
         virtualisation.oci-containers.containers.element-web = {
-          image = "vectorim/element-web:v1.12.35";
+          image = "vectorim/element-web:v1.12.38";
           volumes = [ "${settings}:/app/config.json:ro" "${discovery}:/app/.well-known/matrix/client:ro" ];
         };
       };

@@ -114,7 +114,7 @@
 
         virtualisation.oci-containers.containers = {
           synapse = {
-            image = "matrixdotorg/synapse:v1.163.0";
+            image = "matrixdotorg/synapse:v1.167.1";
             networks = [ "matrix-db" "proxy" ];
             dependsOn = [ databaseHost ];
             environment.SYNAPSE_CONFIG_PATH = "/etc/synapse/homeserver.yaml";
