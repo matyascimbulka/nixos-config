@@ -4,6 +4,7 @@
     let
       cfg = config.deployment.pocket-id;
       containers = config.virtualisation.oci-containers.containers;
+      isHostDirectory = lib.hasPrefix "/" cfg.dataVolume;
       alloyIntegrationEnabled = config.services.alloy.enable && !cfg.overrideAlloyIntegration;
     in
     {
@@ -82,11 +83,12 @@
           ];
 
           virtualisation.oci-containers.containers.pocket-id = {
-            image = "ghcr.io/pocket-id/pocket-id:v2.19.1";
+            image = "ghcr.io/pocket-id/pocket-id:v3.4.0";
 
             autoStart = true;
 
-            volumes = [ "${cfg.dataVolume}:/app/data" ];
+            # The cache can be downloaded again, so it stays off the data volume and needs no backup.
+            volumes = [ "${cfg.dataVolume}:/app/data" "pocket-id-cache:/app/cache" ];
 
             environmentFiles = [ cfg.environmentFile ];
 
@@ -99,22 +101,26 @@
               ALLOW_USER_SIGNUPS = "disabled";
               ALLOW_INSECURE_CALLBACK_URLS = "false";
 
+              ENABLED_FEATURES = builtins.toJSON [ "apiKeys" ];
+
+              SMTP_ENABLED = "true";
               SMTP_HOST = cfg.smtp.host;
               SMTP_PORT = toString cfg.smtp.port;
               SMTP_FROM = cfg.smtp.from;
               SMTP_USER = cfg.smtp.user;
 
               SMTP_TLS = cfg.smtp.tls;
-              EMAIL_LOGIN_NOTIFICATION_ENABLED = "true";
-              EMAIL_ONE_TIME_ACCESS_AS_ADMIN_ENABLED = "true";
-              EMAIL_VERIFICATION_ENABLED = "true";
+              EMAIL_VERIFICATION = "optional";
 
               ANALYTICS_DISABLED = "true";
               LOG_JSON = "true";
             };
           };
-          systemd.services.${containers.pocket-id.serviceName}.unitConfig.RequiresMountsFor =
-            lib.optional (lib.hasPrefix "/" cfg.dataVolume) cfg.dataVolume;
+          systemd.services.${containers.pocket-id.serviceName} = {
+            unitConfig.RequiresMountsFor = lib.optional isHostDirectory cfg.dataVolume;
+            # Pocket ID runs as this user and doesn't change the owner itself.
+            preStart = lib.mkIf isHostDirectory "install -d -m 0700 -o 65532 -g 65532 ${lib.escapeShellArg cfg.dataVolume}";
+          };
         }
         (lib.mkIf alloyIntegrationEnabled {
           assertions = [

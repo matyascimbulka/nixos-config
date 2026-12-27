@@ -10,6 +10,7 @@ let
   };
   active = mkSystem [ modules.docker modules.pocket-id ] settings;
   custom = extend active { deployment.pocket-id.metricsPort = 19464; };
+  hostData = extend active { deployment.pocket-id.dataVolume = lib.mkForce "/var/lib/test-pocket"; };
   metricsOptOut = mkSystem [ modules.docker modules.pocket-id ] (settings // {
     deployment.pocket-id = (builtins.removeAttrs settings.deployment.pocket-id [ "metricsInterfaces" ]) // { overrideMetricsIntegration = true; };
   });
@@ -40,14 +41,24 @@ in
       ((container active).environment.APP_URL == "https://id.example.invalid"
         && (container active).environment.SMTP_PORT == "587"
         && (container active).environmentFiles == [ "/run/test-secrets/pocket.env" ]
-        && (container active).volumes == [ "test-pocket-data:/app/data" ]);
+        && (container active).volumes == [ "test-pocket-data:/app/data" "pocket-id-cache:/app/cache" ]);
+    sends-email-without-requiring-verification = check "Pocket ID must send email, and let users without a verified address sign in."
+      (let env = (container active).environment; in
+        env.SMTP_ENABLED == "true" && env.EMAIL_VERIFICATION == "optional");
+    only-api-keys-are-enabled = check "API keys must be the only optional feature turned on."
+      (builtins.fromJSON (container active).environment.ENABLED_FEATURES == [ "apiKeys" ]);
+    owns-a-host-data-directory = check "Pocket ID's unprivileged user must own a host data directory, and a Docker volume needs no preparation."
+      (let preStart = configuration: configuration.config.systemd.services.docker-pocket-id.preStart; in
+        lib.hasInfix "install -d -m 0700 -o 65532 -g 65532 /var/lib/test-pocket"
+          (preStart hostData)
+        && !(lib.hasInfix "install -d" (preStart active)));
     empty-trusted-proxies-disables-trust = check "An explicit empty trusted-proxy list should disable proxy trust."
       ((container noTrustedProxy).environment.TRUST_PROXY == "false");
     app-port-is-left-to-the-deployment = check "Pocket ID should publish only its metrics and leave its application port to the deployment."
       ((container active).ports == [ "9464:9464" ]);
     waits-for-a-mounted-data-directory = check "Pocket ID should wait for a host data directory's mount, and need none for a Docker volume."
       (let mounts = configuration: configuration.config.systemd.services.docker-pocket-id.unitConfig.RequiresMountsFor; in
-        mounts active == [] && mounts (extend active { deployment.pocket-id.dataVolume = lib.mkForce "/var/lib/test-pocket"; }) == [ "/var/lib/test-pocket" ]);
+        mounts active == [] && mounts hostData == [ "/var/lib/test-pocket" ]);
     metrics-defaults-on = check "Pocket ID should enable Prometheus on its separate internal metrics port."
       ((container active).environment.OTEL_METRICS_EXPORTER == "prometheus"
         && ports active "metrics0" == [ 9464 ] && active.config.networking.firewall.allowedTCPPorts == []);

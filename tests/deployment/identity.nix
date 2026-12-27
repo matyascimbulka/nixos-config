@@ -17,6 +17,9 @@ in
         lib.hasInfix "ENCRYPTION_KEY=${host.sops.placeholder.pocket-id-encryption-key}" template.content
         && lib.hasInfix "SMTP_PASSWORD=${host.sops.placeholder.pocket-id-smtp-password}" template.content
         && template.mode == "0400");
+    stays-on-sqlite = check "Pocket ID must use its built-in SQLite, so nothing may set a database connection."
+      (!(lib.any (lib.hasPrefix "DB_CONNECTION_STRING") (builtins.attrNames pocketId.environment))
+        && !(lib.hasInfix "DB_CONNECTION_STRING" host.sops.templates."pocket-id.env".content));
     data-has-its-own-volume = check "Pocket ID's database must persist outside Docker's image store."
       (builtins.elem "/var/lib/pocket-id:/app/data" pocketId.volumes
         && lib.any (volume: volume.mountPoint == "/var/lib/pocket-id") identity.microvm.volumes);
