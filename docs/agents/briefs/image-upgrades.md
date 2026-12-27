@@ -12,7 +12,7 @@
 ## Intent
 Start the reinstalled server on current container images, taking the major upgrades while every database is empty. Synapse and MAS also move to one shared PostgreSQL.
 
-One PR. Built on `chore/upgrade-docker-image-tags`, from `feat/routed-network` at `59fabd7dcb45fcb47e2629667c85207baa19ce72`. `feat/encryption` then moves on top of it. Done when: every image has the version below, `jupiter` and its VMs build, all suites pass, and each open question about a container is answered by starting that container in Docker on the user's Mac.
+One PR. Built on `feat/image-upgrades`, from `feat/routed-network` at `59fabd7dcb45fcb47e2629667c85207baa19ce72`. `feat/encryption` then moves on top of it. Done when: every image has the version below, `jupiter` and its VMs build, all suites pass, and each open question about a container is answered by starting that container in Docker on the user's Mac.
 
 | Image | From | To |
 | --- | --- | --- |
@@ -70,3 +70,10 @@ One PR. Built on `chore/upgrade-docker-image-tags`, from `feat/routed-network` a
 - **After the go-live, check:** sign-in to Grafana, Matrix and the AI gateway, a test email from Pocket ID, `tsh ls`, a Matrix alert, and the checks in the [Matrix](../matrix.md) and [AI gateway](../ai-gateway.md) notes.
 
 ## Changes
+- 2026-12-27: Part 1 built on `feat/image-upgrades`, from `feat/routed-network` at `59fabd7dcb45fcb47e2629667c85207baa19ce72`.
+- 2026-12-27: Teleport stays at 19.0.2. The registry has a 19.0.3 image, but Teleport has no tag, release or changelog entry for it. No other image in the table has a newer patch release.
+- 2026-12-27: Answered: Synapse 1.167.1, MAS 1.31.1 and LiteLLM 1.115.1 create their tables and start on PostgreSQL 18.7. Synapse and MAS ran on the shared one, set up by the generated scripts and settings, and neither could connect to the other's database. Tested with arm64 images in Docker on the user's Mac, as were the answers below.
+- 2026-12-27: Answered: Pocket ID 3.4.0 starts with our settings and creates `pocket-id.db` and `francis.db`. It refuses a data folder owned by root. An empty Docker volume at `/app/cache` already belongs to its user.
+- 2026-12-27: Answered: an 18.10.0 agent joins Teleport 19.0.2 with a static key through Traefik 3.8.3 and our routes. Teleport accepts our config, but not our startup resources on an empty cluster: it stops because the `matyas` user's built-in roles don't exist yet. 18.11.10 does the same, so the upgrade doesn't cause it. The user doesn't want a fix added here, so it is in [the Teleport note](../teleport.md#doesnt-start-on-an-empty-server).
+- 2026-12-27: The user approved the design of the shared database: one `postgres` module, to which Synapse and MAS each add a database, created only when PostgreSQL first starts empty.
+- 2026-12-27: Every suite passes, and `build-all` built Jupiter, its seven VMs and Home Manager in an x86-64 Linux container. Nothing is deployed. Not tested: sign-ins, real email, `tsh login` and the monitoring traces.

@@ -1,6 +1,6 @@
 # Go-live of the new layout
 
-Last checked: 2026-12-22
+Last checked: 2026-12-27
 
 The new layout goes live with the reinstall in brief 4 of the
 [cleanup roadmap](cleanup-roadmap.md). Input for brief 4. Delete this note when the
@@ -11,12 +11,27 @@ reinstall is done.
 **User decision (2026-12-22):** nothing moves. The reinstall deletes all data on the old server,
 because it holds nothing the user wants to keep, and every VM starts empty.
 
+## Teleport doesn't start on an empty server
+
+Not fixed, and it blocks the reinstall. See
+[the Teleport note](teleport.md#doesnt-start-on-an-empty-server).
+
 ## Check the VM network
 
 After the reinstall, run `ssh -A matyas@jupiter check-vm-network` when all VMs are up. It proves
 security findings 1 and 2 of the roadmap fixed, except for Loki, as in
 [Machines and VMs](machines.md). A line with `unknown` means that a service wasn't running, so
 the command fails. Start that service and run it again.
+
+## Check the services
+
+The image upgrades were tested in Docker on the user's Mac, not on the server. After the
+[manual steps](../guides/manual-steps.md), check:
+
+- Sign-in to Grafana, Matrix and the AI gateway through Pocket ID.
+- A test email from Pocket ID.
+- `tsh ls` shows every machine with a key, and a Grafana alert reaches Matrix.
+- The checks in the [Matrix](matrix.md) and [AI gateway](ai-gateway.md) notes.
 
 ## Changes outside this repository
 
