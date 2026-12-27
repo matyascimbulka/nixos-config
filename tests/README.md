@@ -59,7 +59,7 @@ the `guests` group. Machine suites own the other deployment relationships:
 - `identity.nix`: Pocket ID's credentials, storage, published ports and telemetry.
 - `access.nix`: Teleport's storage and origin certificate, enrollment of every machine, and
   the resources it applies.
-- `matrix.nix`: Element, Synapse, MAS and Hookshot, their private databases and storage.
+- `matrix.nix`: Element, Synapse, MAS and Hookshot, their shared private PostgreSQL and storage.
 - `ai.nix`: the AI gateway's credentials, storage, published port and Teleport app.
 - `monitoring.nix`: Grafana signing/OAuth credentials and OAuth endpoints, local data
   sources, remote scrape targets and exporter ports, log forwarding, and internal monitoring
@@ -171,7 +171,7 @@ composition/
   default.nix
   helpers.nix
   services/       # One suite per service; integrations follow their owner.
-  containers/     # Traefik, Pocket ID, Teleport and the AI gateway.
+  containers/     # Traefik, Pocket ID, Teleport, PostgreSQL and the AI gateway.
   platforms/      # MicroVM networking, store sharing, and persistent SSH identity.
   profiles/       # Base, server and VM policy composition.
   users/          # Matyas account and embedded Home Manager.

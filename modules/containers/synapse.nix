@@ -1,12 +1,12 @@
 {
   flake.modules.nixos.synapse =
-    { config, lib, pkgs, ... }:
+    { config, lib, ... }:
     let
       cfg = config.deployment.synapse;
       containers = config.virtualisation.oci-containers.containers;
-      credentials = "/run/matrix-db";
       masEnabled = cfg.mas != null;
-      databaseHost = "matrix-postgres";
+      stateServices = [ "synapse-state.service" ] ++ map (registration: registration.service) appServices
+        ++ lib.optional masEnabled cfg.mas.secretService;
       appServices = lib.imap0 (index: registration: registration // {
         target = "/etc/synapse/appservice-${toString index}.json";
       }) cfg.appServices;
@@ -25,10 +25,10 @@
         database = {
           name = "psycopg2";
           args = {
-            host = databaseHost;
+            host = "postgres";
             user = "synapse";
             database = "synapse";
-            passfile = "${credentials}/pgpass";
+            passfile = "/run/synapse/pgpass";
           };
         };
         federation_domain_whitelist = [ ];
@@ -51,17 +51,6 @@
           msc4388_mode = "authenticated";
         };
       }));
-      databaseInit = builtins.toFile "matrix-postgres-init.sh" ''
-        (
-          SYNAPSE_DB_PASSWORD="$(cat /run/matrix-db/synapse-password)"
-          export SYNAPSE_DB_PASSWORD
-          psql --username postgres --dbname postgres --no-password --set ON_ERROR_STOP=1 <<'SQL'
-        \getenv synapse_password SYNAPSE_DB_PASSWORD
-        CREATE USER synapse WITH PASSWORD :'synapse_password';
-        CREATE DATABASE synapse OWNER synapse;
-        SQL
-        )
-      '';
     in
     {
       options.deployment.synapse = {
@@ -76,10 +65,6 @@
         dataDirectory = lib.mkOption {
           type = lib.types.strMatching "/.+";
           description = "Persistent host directory for Synapse signing keys and media.";
-        };
-        databaseDirectory = lib.mkOption {
-          type = lib.types.strMatching "/.+";
-          description = "Persistent host directory for PostgreSQL data and its generated credentials.";
         };
         appServices = lib.mkOption {
           type = lib.types.listOf (lib.types.submodule {
@@ -108,102 +93,48 @@
         assertions = [
           {
             assertion = config.virtualisation.docker.enable && config.virtualisation.oci-containers.backend == "docker";
-            message = "Synapse and its PostgreSQL container require Docker and the Docker OCI backend.";
+            message = "Synapse requires Docker and the Docker OCI backend.";
           }
         ];
 
-        virtualisation.oci-containers.containers = {
-          synapse = {
-            image = "matrixdotorg/synapse:v1.167.1";
-            networks = [ "matrix-db" "proxy" ];
-            dependsOn = [ databaseHost ];
-            environment.SYNAPSE_CONFIG_PATH = "/etc/synapse/homeserver.yaml";
-            volumes = [
-              "${settings}:/etc/synapse/homeserver.yaml:ro"
-              "${cfg.dataDirectory}:/data"
-              "${credentials}/pgpass:${credentials}/pgpass:ro"
-            ] ++ lib.optional masEnabled "${cfg.mas.secretFile}:/run/synapse/mas-secret:ro"
-              ++ map (registration: "${registration.file}:${registration.target}:ro") appServices;
-          };
-          ${databaseHost} = {
-            image = "postgres:17.10-bookworm";
-            networks = [ "matrix-db" ];
-            environment = {
-              POSTGRES_PASSWORD_FILE = "${credentials}/postgres-password";
-              POSTGRES_INITDB_ARGS = "--encoding=UTF8 --locale=C --auth-local=peer --auth-host=scram-sha-256";
-            };
-            volumes = [
-              "${cfg.databaseDirectory}/data:/var/lib/postgresql/data"
-              "${credentials}/postgres-password:${credentials}/postgres-password:ro"
-              "${credentials}/synapse-password:${credentials}/synapse-password:ro"
-              "${databaseInit}:/docker-entrypoint-initdb.d/synapse.sh:ro"
-            ];
-          };
+        virtualisation.oci-containers.containers.synapse = {
+          image = "matrixdotorg/synapse:v1.167.1";
+          networks = [ "postgres" "proxy" ];
+          dependsOn = [ "postgres" ];
+          environment.SYNAPSE_CONFIG_PATH = "/etc/synapse/homeserver.yaml";
+          volumes = [
+            "${settings}:/etc/synapse/homeserver.yaml:ro"
+            "${cfg.dataDirectory}:/data"
+            "/run/synapse/pgpass:/run/synapse/pgpass:ro"
+          ] ++ lib.optional masEnabled "${cfg.mas.secretFile}:/run/synapse/mas-secret:ro"
+            ++ map (registration: "${registration.file}:${registration.target}:ro") appServices;
         };
 
-        systemd.services = let
-          prerequisites = {
-            requires = [ "matrix-db-network.service" "matrix-db-credentials.service" ];
-            after = [ "matrix-db-network.service" "matrix-db-credentials.service" ];
-          };
-        in {
-          ${containers.${databaseHost}.serviceName} = prerequisites;
-          # Docker startup ordering does not wait for PostgreSQL initialization.
-          ${containers.synapse.serviceName} = lib.mkMerge [ prerequisites {
-            serviceConfig.RestartSec = "5s";
-            requires = map (registration: registration.service) appServices;
-            after = map (registration: registration.service) appServices;
-          } (lib.mkIf masEnabled {
-            requires = [ cfg.mas.secretService ];
-            after = [ cfg.mas.secretService ];
-          }) ];
+        deployment.postgres.databases = [ "synapse" ];
 
-          matrix-db-network = {
-            description = "Create the private Matrix database Docker network";
-            requires = [ "docker.service" ];
-            after = [ "docker.service" ];
-            path = [ pkgs.docker ];
-            serviceConfig = { Type = "oneshot"; RemainAfterExit = true; };
-            script = ''
-              if ! docker network inspect matrix-db >/dev/null 2>&1; then
-                docker network create --internal matrix-db
-              fi
-              test "$(docker network inspect -f '{{.Internal}}' matrix-db)" = true
-            '';
+        systemd.services = {
+          # Docker startup ordering does not wait for PostgreSQL initialization.
+          ${containers.synapse.serviceName} = {
+            serviceConfig.RestartSec = "5s";
+            requires = stateServices;
+            after = stateServices;
           };
-          matrix-db-credentials = {
-            description = "Initialize persistent Matrix data directories and database credentials";
-            unitConfig.RequiresMountsFor = [ cfg.databaseDirectory cfg.dataDirectory ];
-            path = [ pkgs.openssl ];
+          synapse-state = {
+            description = "Initialize Synapse's data directory and database login";
+            requires = [ "postgres-credentials.service" ];
+            after = [ "postgres-credentials.service" ];
+            unitConfig.RequiresMountsFor = [ cfg.dataDirectory ];
             serviceConfig = {
               Type = "oneshot";
               RemainAfterExit = true;
-              RuntimeDirectory = "matrix-db";
+              RuntimeDirectory = "synapse";
               RuntimeDirectoryMode = "0700";
               UMask = "0077";
             };
             script = ''
-              database=${lib.escapeShellArg cfg.databaseDirectory}
-              install -d -m 0700 "$database/credentials"
-              install -d -m 0700 -o 999 -g 999 "$database/data"
               install -d -m 0700 -o 991 -g 991 ${lib.escapeShellArg cfg.dataDirectory}
-
-              for role in postgres synapse; do
-                password="$database/credentials/$role-password"
-                if [ ! -s "$password" ]; then
-                  if [ -e "$database/data/PG_VERSION" ]; then
-                    echo "Missing $role credential for existing Matrix database; restore it from backup." >&2
-                    exit 1
-                  fi
-                  temp=$(mktemp "$database/credentials/$role.XXXXXXXX")
-                  openssl rand -hex 32 > "$temp"
-                  mv "$temp" "$password"
-                fi
-                install -m 0400 -o 999 -g 999 "$password" "${credentials}/$role-password"
-              done
-
-              printf '%s:5432:synapse:synapse:%s\n' '${databaseHost}' "$(cat "$database/credentials/synapse-password")" > ${credentials}/pgpass
-              chown 991:991 ${credentials}/pgpass
+              printf 'postgres:5432:synapse:synapse:%s\n' "$(cat /run/postgres-credentials/synapse-password)" > /run/synapse/pgpass
+              chown 991:991 /run/synapse/pgpass
             '';
           };
         };

@@ -15,7 +15,7 @@
             resources = map (name: { inherit name; }) [ "discovery" "human" "oauth" "compat" "graphql" "assets" ];
           }];
         };
-        database = { host = "mas-postgres"; username = "mas"; database = "mas"; ssl_mode = "disable"; };
+        database = { host = "postgres"; username = "mas"; database = "mas"; ssl_mode = "disable"; };
         matrix = {
           homeserver = cfg.serverName;
           endpoint = "http://synapse:8008";
@@ -59,58 +59,33 @@
           message = "MAS requires Docker and the Docker OCI backend.";
         }];
 
-        virtualisation.oci-containers.containers = {
-          mas = {
-            image = "ghcr.io/element-hq/matrix-authentication-service:1.31.1";
-            networks = [ "proxy" "mas-db" ];
-            dependsOn = [ "mas-postgres" ];
-            volumes = [ "${runtime}/app:${runtime}:ro" ];
-            cmd = [ "--config" "${runtime}/config.yaml" "server" ];
-          };
-          mas-postgres = {
-            image = "postgres:17.10-bookworm";
-            networks = [ "mas-db" ];
-            environment = {
-              POSTGRES_USER = "mas";
-              POSTGRES_DB = "mas";
-              POSTGRES_PASSWORD_FILE = "${runtime}/database-password";
-              POSTGRES_INITDB_ARGS = "--encoding=UTF8 --locale=C --auth-host=scram-sha-256";
-            };
-            volumes = [
-              "${cfg.dataDirectory}/postgres:/var/lib/postgresql/data"
-              "${runtime}/database-password:${runtime}/database-password:ro"
-            ];
-          };
+        virtualisation.oci-containers.containers.mas = {
+          image = "ghcr.io/element-hq/matrix-authentication-service:1.31.1";
+          networks = [ "proxy" "postgres" ];
+          dependsOn = [ "postgres" ];
+          volumes = [ "${runtime}/app:${runtime}:ro" ];
+          cmd = [ "--config" "${runtime}/config.yaml" "server" ];
         };
 
-        systemd.services = let
-          prerequisites = [ "mas-db-network.service" "mas-state.service" ];
-        in {
+        deployment.postgres.databases = [ "mas" ];
+
+        systemd.services = {
           ${containers.mas.serviceName} = {
-            requires = prerequisites;
-            after = prerequisites;
+            requires = [ "mas-state.service" ];
+            after = [ "mas-state.service" ];
             serviceConfig.RestartSec = "5s";
             preStart = ''
               install -m 0400 -o 65532 -g 65532 ${lib.escapeShellArg cfg.clientSecretFile} ${runtime}/app/oidc-secret
             '';
           };
-          ${containers.mas-postgres.serviceName} = {
-            requires = prerequisites;
-            after = prerequisites;
-          };
-          mas-db-network = {
-            requires = [ "docker.service" ];
-            after = [ "docker.service" ];
-            path = [ pkgs.docker ];
-            serviceConfig = { Type = "oneshot"; RemainAfterExit = true; };
-            script = ''
-              if ! docker network inspect mas-db >/dev/null 2>&1; then
-                docker network create --internal mas-db
-              fi
-              test "$(docker network inspect -f '{{.Internal}}' mas-db)" = true
-            '';
+          # Otherwise a first start could create the databases before MAS's keys, and mas-state would then refuse to create them.
+          ${containers.postgres.serviceName} = {
+            requires = [ "mas-state.service" ];
+            after = [ "mas-state.service" ];
           };
           mas-state = {
+            requires = [ "postgres-credentials.service" ];
+            after = [ "postgres-credentials.service" ];
             unitConfig.RequiresMountsFor = [ cfg.dataDirectory ];
             path = [ pkgs.openssl pkgs.jq ];
             serviceConfig = {
@@ -123,12 +98,11 @@
             script = ''
               state=${lib.escapeShellArg cfg.dataDirectory}
               install -d -m 0700 "$state/secrets"
-              install -d -m 0700 -o 999 -g 999 "$state/postgres"
               install -d -m 0700 -o 65532 -g 65532 ${runtime}/app
-              for key in database-password matrix-secret encryption signing.pem; do
+              for key in matrix-secret encryption signing.pem; do
                 file="$state/secrets/$key"
                 if [ ! -s "$file" ]; then
-                  if [ -e "$state/postgres/PG_VERSION" ]; then
+                  if [ -e ${lib.escapeShellArg config.deployment.postgres.versionFile} ]; then
                     echo "Missing MAS $key for existing database; restore it from backup." >&2
                     exit 1
                   fi
@@ -140,9 +114,7 @@
                   fi
                   mv "$temp" "$file"
                 fi
-                if [ "$key" = database-password ]; then
-                  install -m 0400 -o 999 -g 999 "$file" "${runtime}/$key"
-                elif [ "$key" = encryption ]; then
+                if [ "$key" = encryption ]; then
                   # MAS decodes the whole file as hex, including any trailing newline.
                   temp=$(mktemp "${runtime}/encryption.XXXXXXXX")
                   printf '%s' "$(<"$file")" > "$temp"
@@ -153,7 +125,7 @@
                 fi
               done
               install -m 0400 -o 991 -g 991 "$state/secrets/matrix-secret" ${runtime}/synapse-secret
-              jq --rawfile password "$state/secrets/database-password" \
+              jq --rawfile password /run/postgres-credentials/mas-password \
                 '.database.password = ($password | rtrimstr("\n"))' ${settings} > ${runtime}/app/config.yaml
               chown 65532:65532 ${runtime}/app/config.yaml
             '';
