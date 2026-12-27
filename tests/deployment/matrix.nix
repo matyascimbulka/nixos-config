@@ -1,6 +1,6 @@
 { deploymentHelpers, lib, ... }:
 let
-  inherit (deploymentHelpers) host guest check credentialWiring sameMembers withKey;
+  inherit (deploymentHelpers) guest check credentialWiring sameMembers withKey;
   matrix = guest "matrix";
   containers = matrix.virtualisation.oci-containers.containers;
   enrolledMatrix = (withKey "matrix").guest "matrix";
@@ -60,7 +60,7 @@ in
         && builtins.elem "/run/matrix-authentication/synapse-secret:${settings.matrix_authentication_service.secret_path}:ro" synapse.volumes
         && credentialWiring {
           vm = "matrix"; service = containers.mas.serviceName; name = "synapse-oidc-client-secret";
-          source = host.sops.secrets.synapse-oidc-client-secret.path;
+          source = "/var/lib/pocket-id-secrets/synapse-oidc-client-secret";
           consumedPaths = lib.splitString " " matrix.systemd.services.${containers.mas.serviceName}.preStart;
         });
     mas-uses-its-database = check "MAS must start and reach its own database on the private network."

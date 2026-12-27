@@ -63,7 +63,7 @@ in
           token_url = "https://id.cimbulka.net/api/oidc/token";
           api_url = "https://id.cimbulka.net/api/oidc/userinfo";
           jwk_set_url = "https://id.cimbulka.net/.well-known/jwks.json";
-          role_attribute_path = "contains(groups || `[]`, 'grafan-admin') && 'Admin' || contains(groups || `[]`, 'admin') && 'Editor' || 'Viewer'";
+          role_attribute_path = "contains(groups || `[]`, 'grafana-admin') && 'Admin' || contains(groups || `[]`, 'grafana-editor') && 'Editor' || 'Viewer'";
         };
         prometheus.scrapeConfigs = [
           {

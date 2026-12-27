@@ -77,6 +77,9 @@ in
       lokiPort = 3100;
       tempoPort = 4317;
       lokiEndpoint = "http://${monitoringHost}:${toString lokiPort}/loki/api/v1/push";
+      pocketIdSecrets = "/var/lib/pocket-id-secrets";
+      pocketIdApiKey = "pocket-id-api-key";
+      grafanaOidcCredential = "grafana-oidc-client-secret";
       matrixOidcCredential = "synapse-oidc-client-secret";
       originCertificate = "/run/teleport-origin/cert.pem";
       tunnelCredential = "cloudflare-tunnel-token";
@@ -93,17 +96,19 @@ in
       # Credentials each VM receives, by name, with their source on Jupiter.
       secret = name: { ${name} = config.sops.secrets.${name}.path; };
       template = name: { ${name} = config.sops.templates.${name}.path; };
+      generated = name: { ${name} = "${pocketIdSecrets}/${name}"; };
       origin = file: { "teleport-origin-${file}.pem" = "/var/lib/teleport-origin-tls/${file}.pem"; };
       vmCredentials = lib.mapAttrs (name: credentials: lib.mergeAttrsList (credentials
         ++ lib.optional (enroll name) { teleport-join-key = config.sops.secrets.${secretName name}.path; })) {
           dns = [ (secret "tailscale-vm-oauth") ];
           ingress = [ (secret "tailscale-vm-oauth") (template "cloudflare-dns.env") (origin "cert") ]
             ++ lib.optional tunnelEnabled (secret tunnelCredential);
-          identity = [ (template "pocket-id.env") ];
+          identity = [ (template "pocket-id.env") ]
+            ++ map generated [ pocketIdApiKey matrixOidcCredential grafanaOidcCredential aiOidcCredential ];
           access = [ (origin "cert") (origin "key") ];
-          matrix = [ (secret matrixOidcCredential) ];
-          ai = lib.optional aiEnabled (secret aiOidcCredential);
-          monitoring = [ (secret "grafana-secret-key") (secret "grafana-oidc-client-secret") ]
+          matrix = [ (generated matrixOidcCredential) ];
+          ai = lib.optional aiEnabled (generated aiOidcCredential);
+          monitoring = [ (secret "grafana-secret-key") (generated grafanaOidcCredential) ]
             ++ lib.optional grafanaMcpEnabled (secret "grafana-mcp-token")
             ++ lib.optional hookshotEnabled (secret hookshotKey);
         };
@@ -204,12 +209,9 @@ in
           ${tunnelCredential} = lib.mkIf tunnelEnabled { };
           pocket-id-encryption-key = { };
           pocket-id-smtp-password = { };
-          ${matrixOidcCredential} = { };
           grafana-secret-key = { };
-          grafana-oidc-client-secret = { };
           grafana-mcp-token = lib.mkIf grafanaMcpEnabled { };
           ${hookshotKey} = lib.mkIf hookshotEnabled { };
-          ${aiOidcCredential} = lib.mkIf aiEnabled { };
         } // lib.mapAttrs' (name: _: lib.nameValuePair (secretName name) (lib.mkIf (enroll name) {
           key = secretName (keyOwners.${name} or name);
         })) machines;
@@ -256,6 +258,12 @@ in
           deployment.pocket-id = {
             environmentFile = "/run/credentials/docker-pocket-id.service/pocket-id.env";
             trustedProxies = [ "${vmAddresses.ingress}/32" ];
+            apiKeyCredential = pocketIdApiKey;
+            clients = {
+              matrix.secretCredential = matrixOidcCredential;
+              grafana.secretCredential = grafanaOidcCredential;
+              ai-gateway.secretCredential = aiOidcCredential;
+            };
           };
           systemd.services.docker-pocket-id.serviceConfig.ImportCredential = [ "pocket-id.env" ];
         };
@@ -318,7 +326,7 @@ in
         in {
           deployment.grafana = {
             secretKeyFile = "/run/credentials/grafana.service/grafana-secret-key";
-            oauthClientSecretFile = "/run/credentials/grafana.service/grafana-oidc-client-secret";
+            oauthClientSecretFile = "/run/credentials/grafana.service/${grafanaOidcCredential}";
             mcp = {
               enable = machines.jupiter.deployment.enableGrafanaMcp;
               tokenFile = "/run/credentials/grafana-mcp.service/grafana-mcp-token";
@@ -328,7 +336,7 @@ in
           systemd.services = {
             grafana = lib.mkIf config.services.grafana.enable {
               serviceConfig.ImportCredential = [ "grafana-secret-key" ]
-              ++ lib.optionals (!config.deployment.grafana.overrideOAuthIntegration) [ "grafana-oidc-client-secret" ];
+              ++ lib.optionals (!config.deployment.grafana.overrideOAuthIntegration) [ grafanaOidcCredential ];
             };
             grafana-mcp = lib.mkIf grafanaMcpEnabled {
               serviceConfig.ImportCredential = [ "grafana-mcp-token" ];
@@ -371,7 +379,8 @@ in
         };
       } // lib.mapAttrs' (name: credentials:
         let sources = [ "sops-install-secrets.service" ]
-          ++ lib.optional (credentials ? "teleport-origin-cert.pem") "teleport-origin-tls.service";
+          ++ lib.optional (credentials ? "teleport-origin-cert.pem") "teleport-origin-tls.service"
+          ++ lib.optional (lib.any (lib.hasPrefix "${pocketIdSecrets}/") (builtins.attrValues credentials)) "pocket-id-secrets.service";
         in lib.nameValuePair "microvm@${name}" {
           wants = sources;
           after = sources;
