@@ -45,6 +45,8 @@ in
         && c.litellm-postgres.networks == [ "litellm-db" ] && c.claude-bridge.networks == [ "claude-bridge" ]
         && lib.hasInfix "docker network create --internal litellm-db" networks
         && lib.hasInfix "{{.Internal}}' litellm-db)\" = true" networks);
+    database-is-on-the-volume = check "LiteLLM's PostgreSQL must keep its versioned data folder on the gateway volume."
+      (builtins.elem "/var/lib/test-ai/postgres:/var/lib/postgresql" c.litellm-postgres.volumes);
     dashboard-uses-sso-only = check "LiteLLM must send the root and the UI login straight to Pocket ID SSO."
       (let env = c.litellm.environment; in
         env.PROXY_BASE_URL == "https://ai.example.invalid" && env.AUTO_REDIRECT_UI_LOGIN_TO_SSO == "true"
