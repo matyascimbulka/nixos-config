@@ -88,9 +88,8 @@ account.
 1. Remember the installed versions, then stop the gateway:
 
    ```sh
-   bash
-   lite_image=$(sudo docker inspect -f '{{.Config.Image}}' litellm)
-   bridge_image=$(sudo docker inspect -f '{{.Config.Image}}' claude-bridge)
+   set lite_image (sudo docker inspect -f '{{.Config.Image}}' litellm)
+   set bridge_image (sudo docker inspect -f '{{.Config.Image}}' claude-bridge)
    sudo systemctl start ai-gateway-prepare
    mountpoint /var/lib/ai-gateway
    sudo systemctl stop docker-litellm docker-claude-bridge

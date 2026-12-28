@@ -57,6 +57,7 @@ existing state, because the user doesn't want to run setup by hand.
 
 - `docs/guides/` is for the user: short, task-based and in plain words. Mark a command
   as untested until the user confirms it. Never write a secret value in any doc.
+- Commands in guides must work in fish, the user's shell, without switching to another one.
 - `docs/agents/` is for agents. Follow [its rules](docs/agents/README.md), and read the
   note on a service before changing that service.
 - Put facts about this repository and the user's preferences for it in `docs/agents/` or

@@ -96,21 +96,18 @@ You need:
   ssh matyas@188.40.66.246 cat /sys/class/tpm/tpm0/tpm_version_major
   ```
 
-Start `bash`, because these commands don't work in fish, and stay in the same window for all steps:
-
-```sh
-bash
-```
+These commands are for fish. Stay in the same window for all steps, because later ones use the
+variables that earlier ones set.
 
 1. Build everything while the server still runs, so that nothing can fail to build after the disks
    are erased (untested). The server builds its own system, and your Mac gets a copy. The copy
    needs your Mac password, because only an administrator may add unsigned files to Nix:
 
    ```sh
-   server=ssh-ng://matyas@188.40.66.246
-   build=.#nixosConfigurations.jupiter.config.system.build
-   disko=$(nix build --no-link --print-out-paths --eval-store auto --store $server $build.diskoScript)
-   system=$(nix build --no-link --print-out-paths --eval-store auto --store $server $build.toplevel)
+   set server ssh-ng://matyas@188.40.66.246
+   set build .#nixosConfigurations.jupiter.config.system.build
+   set disko (nix build --no-link --print-out-paths --eval-store auto --store $server $build.diskoScript)
+   set system (nix build --no-link --print-out-paths --eval-store auto --store $server $build.toplevel)
    sudo SSH_AUTH_SOCK="$HOME/.1password/agent.sock" \
      nix copy --no-check-sigs --substitute-on-destination --from $server "$disko" "$system"
    ls -d "$disko" "$system"
@@ -136,12 +133,13 @@ bash
    disk, and the disk passphrase into another one (untested). The last two commands must print `1`:
 
    ```sh
-   root=$(mktemp -d)
-   private=$(mktemp -d)
+   set root (mktemp -d)
+   set private (mktemp -d)
    install -d -m 755 "$root/var/lib/sops-nix"
-   (umask 077; op read "op://Private/Homelab AGE keys/jupiter/identity" \
-     > "$root/var/lib/sops-nix/key.txt")
-   (umask 077; op read "op://Private/Jupiter disk passphrase/password" > "$private/passphrase")
+   install -m 600 /dev/null "$root/var/lib/sops-nix/key.txt"
+   install -m 600 /dev/null "$private/passphrase"
+   op read "op://Private/Homelab AGE keys/jupiter/identity" > "$root/var/lib/sops-nix/key.txt"
+   op read "op://Private/Jupiter disk passphrase/password" > "$private/passphrase"
    grep -c '^AGE-SECRET-KEY-' "$root/var/lib/sops-nix/key.txt"
    grep -c . "$private/passphrase"
    ```
@@ -168,7 +166,9 @@ bash
    system, and every machine has a new SSH identity:
 
    ```sh
-   for host in 188.40.66.246 '[188.40.66.246]:2222' jupiter dns ingress; do ssh-keygen -R $host; done
+   for host in 188.40.66.246 '[188.40.66.246]:2222' jupiter dns ingress
+     ssh-keygen -R $host
+   end
    ssh matyas@188.40.66.246 systemctl --failed
    ```
 

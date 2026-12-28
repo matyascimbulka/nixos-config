@@ -9,11 +9,10 @@ existing keys also survive a reinstall of the server.
 ## 1. Make a key
 
 You need Docker and Tailscale running on your Mac. Replace `example` with the
-machine's name. These commands need `bash`, not fish:
+machine's name:
 
 ```sh
-bash
-name=example
+set name example
 mkdir -p "$HOME/teleport-enrollment"
 chmod 700 "$HOME/teleport-enrollment"
 docker run --rm \
