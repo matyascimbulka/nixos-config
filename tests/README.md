@@ -116,6 +116,7 @@ unlock and network modules on two virtual disks with a virtual TPM, and boots as
 - a start without a person or a network;
 - unlocking over SSH;
 - that the disks don't open without the TPM or with another one, only with the passphrase;
+- that unlocking and SSH work with another network card, as after a mainboard swap;
 - that one disk alone waits, and starts only after a `yes`;
 - the repair of a disk that comes back;
 - a disk replacement that is interrupted three times and by a restart, then a start from either disk;

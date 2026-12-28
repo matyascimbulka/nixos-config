@@ -20,10 +20,7 @@ let
     };
     services.openssh.enable = true;
     boot = {
-      initrd = {
-        availableKernelModules = [ "ahci" "sd_mod" "e1000e" "9p" "9pnet_virtio" ];
-        kernelModules = [ "e1000e" ];
-      };
+      initrd.availableKernelModules = [ "ahci" "sd_mod" "9p" "9pnet_virtio" ];
       loader.timeout = lib.mkForce 1;
     };
     # The store comes from the test's host, because copying it takes too long without KVM.
@@ -129,7 +126,7 @@ in
             boots = 0
             ssh = "ssh -i /etc/sshKey -p ${unlockPort} -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null root@${address}"
 
-            def boot(disks, network=True, tpm="other"):
+            def boot(disks, network=True, tpm="other", card="e1000e,mac=90:1b:0e:fc:ee:3d"):
                 """Starts Jupiter from these disks, like the BIOS does."""
                 global boots
                 boots += 1
@@ -137,7 +134,7 @@ in
                 machine = create_machine(" ".join([
                     "${qemu} -m 2048 -smp 2",
                     "-virtfs local,path=/nix/store,security_model=none,mount_tag=nix-store",
-                    f"-netdev {nic} -device e1000e,netdev=wan,mac=90:1b:0e:fc:ee:3d",
+                    f"-netdev {nic} -device {card},netdev=wan",
                     "-device ahci,id=sata",
                     *disk_flags(disks),
                     *tpm_flags(tpm),
@@ -259,13 +256,16 @@ in
                 fails_with(machine, f"echo '{passphrase}' | jupiter-disks renew-keys", "turned off")
                 stop(machine)
 
-            with subtest("another server can't open the disks, until they get new keys with the passphrase"):
-                machine = boot([FIRST, SECOND], tpm="other")
+            with subtest("another server with another network card can't open the disks, until they get new keys with the passphrase"):
+                machine = boot([FIRST, SECOND], tpm="other", card="igb,mac=52:54:00:00:00:99")
                 client.wait_until_succeeds("nc -z -w 2 ${address} ${unlockPort}", timeout=900)
                 # Both disks ask only after their TPM key failed.
                 client.wait_until_succeeds(f"{ssh} 'set -- /run/systemd/ask-password/ask.*; test $# = 2 && test -e /dev/tpmrm0 && ! ls /dev/mapper/crypt-*'", timeout=900)
                 unlock_answers(UNLOCK_BOTH)
                 wait_until_running(machine)
+                # The address alone could be left over from before unlocking.
+                machine.wait_until_succeeds("networkctl status wan0 | grep -F wan.network && ip -4 address show wan0 | grep -F ${address}", timeout=300)
+                client.wait_until_succeeds("nc -z -w 2 ${address} 22", timeout=300)
                 machine.succeed(f"echo '{passphrase}' | jupiter-disks renew-keys", "jupiter-disks check")
                 stop(machine)
 

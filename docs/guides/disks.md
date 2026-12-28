@@ -41,12 +41,14 @@ keys:
 ssh -t matyas@jupiter sudo jupiter-disks renew-keys
 ```
 
-If Hetzner replaces the mainboard or the whole server, neither SSH port answers, because Jupiter
-knows its network card by the address of the old one. **Don't use the install guide to fix this,
-because it erases both disks.** The new card's address must go into
-`modules/hosts/jupiter/networking.nix` and be installed from Hetzner's rescue system, without
-formatting the disks. After that, `renew-keys` gives them new keys. There are no written steps for
-the rescue system yet, so ask for help first.
+If Hetzner replaces the mainboard, or the whole server except the disks, Jupiter asks for the
+passphrase, because the new TPM doesn't have the keys. Unlock it as above, turn on the TPM if it is
+off, then run `renew-keys` (untested on real hardware).
+
+If port 2222 doesn't answer although Hetzner's firewall allows it, the new network card may need a
+driver that Jupiter doesn't load before unlocking, or the server got another IP address. **Don't use
+the install guide to fix this, because it erases both disks.** There are no written steps for this
+yet, so ask for help first.
 
 ## Replace a broken disk
 

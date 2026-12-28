@@ -40,8 +40,11 @@ The user's side is in [the disks guide](../guides/disks.md). The code is `disko.
   `renew-keys` first removes every key except the passphrase, but only if there is a TPM.
 - A cleared TPM, one that is off, or another mainboard makes both disks ask for the passphrase. One
   answer opens both, because systemd caches it.
-- After a mainboard swap, SSH doesn't work before or after unlocking, because `networking.nix`
-  matches the onboard network card by its MAC address.
+- `networking.nix` matches any physical Ethernet card, because a mainboard swap changes the MAC
+  address and maybe the card. The initrd has only the drivers listed there and the one in
+  `facter.json`, so a card that needs another one can't be used for unlocking. With two physical
+  cards, both match but only one becomes `wan0`, so SSH after unlocking and the VMs' internet can
+  fail if the cable is in the other.
 - Partitions are found by label and disks by a fixed partition table ID, `deployment.diskGuids`.
   A replacement disk gets both, so the configuration works before it names the new disk. systemd has
   no link for that ID, so `disko.nix` adds a udev rule and the installer gets a symlink.

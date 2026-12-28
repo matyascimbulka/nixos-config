@@ -41,7 +41,7 @@ in
       (let initrd = host.boot.initrd.systemd.network.networks.wan; wan = host.systemd.network.networks.wan; in
         initrd.address == wan.address && initrd.matchConfig == wan.matchConfig
         && initrd.routes == [{ Gateway = "188.40.66.193"; GatewayOnLink = true; }]
-        && lib.elem "e1000e" (host.boot.initrd.kernelModules ++ host.boot.initrd.availableKernelModules));
+        && lib.all (driver: builtins.elem driver host.boot.initrd.availableKernelModules) [ "e1000e" "igb" "igc" "r8169" ]);
     passphrase-stays-out-of-the-store = check "disko must read the passphrase from the file nixos-anywhere uploads."
       (onBoth (name: (disk name).root.content.passwordFile == "/tmp/disk-passphrase"));
     scrubs-monthly = check "A monthly scrub must repair the whole filesystem."

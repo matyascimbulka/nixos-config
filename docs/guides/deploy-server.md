@@ -76,7 +76,7 @@ Only the first install on encrypted disks has more to prepare, in
 [Go-live of the new layout](../agents/layout-go-live.md).
 
 This is for the current server. A new server also needs its own disk IDs in
-`modules/hosts/jupiter/disko.nix`, network card and address in
+`modules/hosts/jupiter/disko.nix`, address in
 `modules/hosts/jupiter/networking.nix`, and hardware report in
 `modules/hosts/jupiter/facter.json`.
 
