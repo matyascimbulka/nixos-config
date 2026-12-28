@@ -23,9 +23,7 @@ The user's guide is [Add a machine to Teleport](../guides/add-teleport-machine.m
   token doesn't revoke an identity that was already issued.
 - VMs register as `<role>.jupiter`, because Teleport matches registered names, not DNS. Not yet
   tested: whether `tsh ssh` and `ssh` through `tsh config` accept names with a dot.
-- `jupiter`, `dns`, `ingress` and `monitoring` read the keys of Tycho, Anderson, Behemoth and
-  Thoth, which are still stored under those names (`keyOwners` in the same file). When the user
-  renames a key in the secrets file, remove its entry there.
+- Each machine reads its key from `<machine>-teleport-enrollment-key` in the secrets file.
 - `identity`, `access`, `matrix` and `ai` have no key yet, so their agents are off.
 - Traefik and Teleport run on different VMs. Jupiter creates the certificate between them once,
   in `/var/lib/teleport-origin-tls`. To replace it, delete that folder, restart

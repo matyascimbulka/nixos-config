@@ -47,13 +47,9 @@ in
     vms-without-keys-stay-off = check "The four VMs without a key in the secrets file must run no agent and get no token."
       (lib.all (name: !(guest name).services.teleport.enable
         && !(host.sops.secrets ? "${name}-teleport-enrollment-key")) [ "identity" "access" "matrix" "ai" ]);
-    existing-keys-keep-their-names = check "Machines with an existing key must read it under its current name in the secrets file."
-      (lib.genAttrs [ "jupiter" "dns" "ingress" "monitoring" ] (name: host.sops.secrets."${name}-teleport-enrollment-key".key) == {
-        jupiter = "tycho-teleport-enrollment-key";
-        dns = "anderson-teleport-enrollment-key";
-        ingress = "behemoth-teleport-enrollment-key";
-        monitoring = "thoth-teleport-enrollment-key";
-      });
+    keys-are-stored-under-machine-names = check "Every enrolled machine must read its key under its own name in the secrets file."
+      (lib.all (name: host.sops.secrets."${name}-teleport-enrollment-key".key == "${name}-teleport-enrollment-key")
+        (builtins.attrNames host.deployment.teleportEnrollmentPublicKeys));
     teleport-declares-matyas-ssh-role = check "Matyas must be allowed to use the Unix login matyas on all enrolled SSH nodes."
       (builtins.elem {
         kind = "role";

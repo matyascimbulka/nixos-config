@@ -9,7 +9,7 @@ it is done.
 
 **User decision (2026-12-22):** three pieces, prepared in advance. Services may be offline for days.
 
-1. **Prepare**, while the old server keeps running: the age key and the secrets file below, the disk
+1. **Prepare**, while the old server keeps running: the Teleport keys below, the disk
    passphrase, whether Anderson is the nameserver for all tailnet lookups, and step 1 of
    [Install from scratch](../guides/deploy-server.md#install-from-scratch), which builds everything.
 2. **Install**, then prove the restart and the unlocking while there is no data to lose. These are
@@ -63,14 +63,6 @@ The image upgrades were tested in Docker on the user's Mac, not on the server. A
   it there before the reinstall, or tailnet devices could lose DNS while Jupiter is offline.
   Put the new address of `ingress` in `modules/microvms/dns.nix`, as in
   [Manual steps](../guides/manual-steps.md#1-point-tailscale-at-the-new-machines).
-- **Age key**, by the user: make a new key for `jupiter`, save it as `jupiter` in **Homelab AGE
-  keys** in 1Password, replace Tycho's public key in `.sops.yaml` and re-encrypt the secrets
-  file. Do this only on the new layout's branch. The live server deploys from `main` and needs
-  the `tycho` key until the reinstall. The
-  [deploy guide](../guides/deploy-server.md#install-from-scratch) already uses `jupiter`.
-- **Secrets file**, by the user: add keys for `identity`, `access`, `matrix` and `ai`, and their
-  public halves in `modules/hosts/jupiter/default.nix`. Without the last two, Matrix alerts and
-  the AI gateway don't work through Teleport. `donnager-teleport-enrollment-key` is unused. The
-  other four keys can be renamed together with `keyOwners` in `microvms.nix`. Remove
-  `synapse-oidc-client-secret`, `grafana-oidc-client-secret` and `litellm-oidc-client-secret`,
-  which Jupiter now creates itself.
+- **Teleport keys**, by the user: add keys for `identity`, `access`, `matrix` and `ai` to the secrets
+  file, and their public halves to `modules/hosts/jupiter/default.nix`. Without the last two, Matrix
+  alerts and the AI gateway don't work through Teleport.
