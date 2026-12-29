@@ -7,7 +7,8 @@ Last checked: 2026-12-22
 system objects: inner system for personal devices, outer for remote servers, with distance
 and size hinting at the machine's.
 
-`jupiter` is the only server: an i7-7700 (4 cores, 8 threads), 64 GiB RAM and two 4 TB HDDs. Until the reinstall, the live server still runs the old layout
+`jupiter` is the only server: an i7-7700 (4 cores, 8 threads), 64 GiB RAM and two 4 TB HDDs, which
+are [encrypted and mirrored](disks.md). Until the reinstall, the live server still runs the old layout
 from `main`; see [Go-live of the new layout](layout-go-live.md).
 
 | VM | Runs |
@@ -57,7 +58,8 @@ from `main`; see [Go-live of the new layout](layout-go-live.md).
   could otherwise fake client addresses.
 - Loki takes logs, queries and deletions on one port without a login, and every VM has to send
   logs there. So a compromised VM can still read all logs and ask for deletions.
-- `check-vm-network` on Jupiter proves these rules from inside the VMs. Use it after a change to
+- `check-vm-network` on Jupiter proves these rules from inside the VMs. A blocked UDP packet gives no
+  answer, so it asks Jupiter's connection tracking which ones passed. Use it after a change to
   them. `-A` is needed, because it logs in to the VMs with your key:
   `ssh -A matyas@jupiter check-vm-network` (untested on the real server).
 - The Docker `proxy` network uses `10.88.0.0/24`. Docker picks its other networks from

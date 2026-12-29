@@ -15,6 +15,7 @@
         (container: lib.concatMap (port: lib.optional (builtins.match "[0-9]+:[0-9]+" port != null)
           (lib.toInt (lib.head (lib.splitString ":" port)))) container.ports)
         (builtins.attrValues machine.virtualisation.oci-containers.containers);
+      udpPorts = interfaces: lib.unique (lib.concatMap (interface: interface.allowedUDPPorts) (builtins.attrValues interfaces));
       openPorts = machine:
         let inherit (machine.networking.firewall) allowedTCPPorts interfaces;
         in lib.unique (allowedTCPPorts ++ interfaces.${machine.deployment.microvm.interfaceName}.allowedTCPPorts ++ publishedPorts machine);
@@ -24,19 +25,24 @@
       vmEndpoints = lib.concatMap (name: endpoints name (openPorts machines.${name})) vms;
       allowed = name: endpoints "jupiter" hostInterfaces."vm-${name}".allowedTCPPorts
         ++ lib.concatLists (lib.mapAttrsToList endpoints machines.${name}.deployment.microvm.connectsTo);
+      udpEndpoints = endpoints "jupiter" (udpPorts hostInterfaces)
+        ++ lib.concatMap (name: endpoints name (udpPorts machines.${name}.networking.firewall.interfaces)) vms;
+      allowedUdp = name: endpoints "jupiter" hostInterfaces."vm-${name}".allowedUDPPorts;
 
       bashMap = toValue: lib.concatMapStringsSep " " (name: "[${name}]=${lib.escapeShellArg (toString (toValue name))}") vms;
     in
     {
       environment.systemPackages = [ (pkgs.writeShellApplication {
         name = "check-vm-network";
-        runtimeInputs = [ pkgs.iproute2 pkgs.nftables pkgs.openssh ];
+        runtimeInputs = [ pkgs.conntrack-tools pkgs.iproute2 pkgs.nftables pkgs.openssh ];
         text = ''
           host=${vmAddresses.jupiter}
           declare -A address=(${bashMap (name: vmAddresses.${name})})
           declare -A allowed=(${bashMap allowed})
+          declare -A allowed_udp=(${bashMap allowedUdp})
           vm_endpoints=(${toString vmEndpoints})
           host_endpoints=(${toString (endpoints "jupiter" hostPorts)})
+          udp_endpoints=(${toString udpEndpoints})
           # SSH must be closed to VMs on Jupiter's other addresses too, such as the Tailscale one.
           for other in $(ip -o -4 address show scope global | awk '{ sub("/.*", "", $4); print $4 }' | sort -u); do
             if [ "$other" != "$host" ]; then host_endpoints+=("$other:22"); fi
@@ -57,10 +63,11 @@
             wait
           }
 
-          # Runs as root in a VM: lookups, connections, then a ping from its own and from another VM's address.
+          # Runs as root in a VM: lookups, connections, a UDP packet to every endpoint,
+          # then a ping from its own and from another VM's address.
           # shellcheck disable=SC2329 # Sent over SSH.
           probe() {
-            local gateway=$1 foreign=$2 domain=$3 name
+            local gateway=$1 foreign=$2 domain=$3 name endpoint
             shift 3
             while [ "$1" != -- ]; do
               name=$1; shift
@@ -68,6 +75,7 @@
             done
             shift
             reachable "$@" | sed 's/^/open /'
+            for endpoint in "''${udp_targets[@]}"; do (echo >"/dev/udp/''${endpoint%:*}/''${endpoint#*:}") 2>/dev/null || true; done
             ping -c 1 -W 2 "$gateway" >/dev/null && echo "ping own"
             # shellcheck disable=SC2064 # Expands now, because the variable is gone when the trap runs.
             trap "ip address del $foreign/32 dev lan0" EXIT
@@ -79,6 +87,12 @@
           dropped() {
             sudo nft list chain inet vm-sources prerouting |
               sed -n "s/.*iifname \"vm-$1\" ip saddr.* packets \([0-9]*\) .*/\1/p"
+          }
+
+          # UDP has no answer to wait for, but Jupiter tracks only the packets its rules let through.
+          passed_udp() {
+            sudo conntrack -L -p udp --orig-src "$1" 2>/dev/null |
+              sed -n 's/^[^=]*src=[^ ]* dst=\([^ ]*\) sport=[^ ]* dport=\([0-9]*\) .*/\1:\2/p' | tr '\n' ' '
           }
 
           if [ -z "''${SSH_AUTH_SOCK:-}" ]; then
@@ -105,8 +119,13 @@
             for endpoint in "''${vm_endpoints[@]}" "''${host_endpoints[@]}"; do
               if [ "''${endpoint%:*}" != "''${address[$vm]}" ]; then targets+=("$endpoint"); fi
             done
+            udp_targets=("''${targets[@]}")
+            for endpoint in "''${udp_endpoints[@]}"; do
+              if [ "''${endpoint%:*}" != "''${address[$vm]}" ]; then udp_targets+=("$endpoint"); fi
+            done
             result=$({
               declare -f reachable probe
+              declare -p udp_targets
               echo "probe $host $borrowed ${internalDomain} ''${!address[*]} -- ''${targets[*]}"
             } | ssh -o ConnectTimeout=5 -o StrictHostKeyChecking=accept-new "matyas@''${address[$vm]}" sudo bash) || true
             if ! grep -qx finished <<<"$result"; then
@@ -136,6 +155,17 @@
               fi
             done
             if [ $blocked -gt 0 ]; then ok "can't use $blocked other ports that are running"; else fail "no running port to test blocking with"; fi
+
+            passed=$(passed_udp "''${address[$vm]}") || { fail "could not read which UDP packets passed"; continue; }
+            wrong=0
+            for endpoint in "''${udp_targets[@]}"; do
+              if has "''${allowed_udp[$vm]}" "$endpoint"; then
+                if ! has "$passed" "$endpoint"; then fail "can't use $endpoint over UDP, which is allowed"; wrong=1; fi
+              elif has "$passed" "$endpoint"; then
+                fail "can use $endpoint over UDP, which isn't allowed"; wrong=1
+              fi
+            done
+            if [ $wrong = 0 ]; then ok "can use only ''${allowed_udp[$vm]} over UDP"; fi
 
             if grep -qx "ping own" <<<"$result"; then ok "reaches Jupiter from its own address"; else fail "can't reach Jupiter from its own address"; fi
             if ! grep -qx "ping borrowed" <<<"$result" && [ "$(dropped "$vm")" -gt "$before" ]; then

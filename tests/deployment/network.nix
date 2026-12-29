@@ -74,6 +74,9 @@ in
         table.family == "inet" && lib.hasInfix "hook prerouting priority raw" table.content
         && everyVm (name: builtins.elem ''iifname "vm-${name}" ip saddr != ${vmAddresses.${name}} counter drop'' (lines table.content))
         && builtins.elem ''iifname "vm-*" meta nfproto ipv6 counter drop'' (lines table.content));
+    works-with-a-replaced-network-card = check "Jupiter must use any physical Ethernet card, but never a virtual link, so it stays reachable after a hardware swap."
+      (lib.all (config: config.matchConfig == { Type = "ether"; Kind = "!*"; })
+        [ host.systemd.network.links."10-wan" host.systemd.network.networks.wan ]);
     traffic-to-a-stopped-vm-stays-inside = check "Traffic for a VM that is off must fail, not leave through the default route."
       (everyVm (name: builtins.elem { Destination = "${vmAddresses.${name}}/32"; Type = "unreachable"; Metric = 4096; }
         host.systemd.network.networks.wan.routes));

@@ -2,10 +2,20 @@
 
 Last checked: 2026-12-27
 
-The new layout goes live with the reinstall in brief 4 of the
-[cleanup roadmap](cleanup-roadmap.md). Input for brief 4. Delete this note, and the line in the
-[deploy guide](../guides/deploy-server.md#install-from-scratch) that links to it, when the
-reinstall is done.
+The new layout and [the encrypted disks](disks.md) go live with one reinstall. Delete this note when
+it is done.
+
+## Order
+
+**User decision (2026-12-22):** three pieces, prepared in advance. Services may be offline for days.
+
+1. **Prepare**, while the old server keeps running: the Teleport keys below, the disk
+   passphrase, whether Anderson is the nameserver for all tailnet lookups, and step 1 of
+   [Install from scratch](../guides/deploy-server.md#install-from-scratch), which builds everything.
+2. **Install**, then prove the restart and the unlocking while there is no data to lose. These are
+   the other steps of the same guide. Hetzner's firewall must block port 2222 except while unlocking.
+3. **Bring services back** in the order of the [manual steps](../guides/manual-steps.md), with the
+   Cloudflare Tunnel only after its step 2.
 
 ## Old data
 
@@ -40,7 +50,8 @@ The image upgrades were tested in Docker on the user's Mac, not on the server. A
   `https://behemoth.internal.cimbulka.net:443` to `https://localhost:8443`. Set its **Origin Server
   Name** to the public hostname and keep origin TLS verification on. The public hostnames are `id`,
   `teleport`, `grafana`, `matrix`, `mas` and `element` under `cimbulka.net`, and `cimbulka.net`
-  itself for Matrix discovery. The connector moves to `ingress` with the same token.
+  itself for Matrix discovery. The connector moves to `ingress` with the same token. Do this only
+  after the Pocket ID admin exists.
 - **Cloudflare, AI gateway:** remove the public hostname `ai.cimbulka.net` and its Cloudflare Access
   policy.
 - **Tailscale:** remove `tycho`, `anderson`, `behemoth` and `donnager`. In the policy, replace
@@ -48,14 +59,10 @@ The image upgrades were tested in Docker on the user's Mac, not on the server. A
   connect to `jupiter` or another `tag:vm` machine, because traffic between tailnet addresses
   skips Jupiter's rules.
   `check-vm-network` proves this only for SSH to Jupiter. In the DNS settings, replace
-  Anderson's address with that of `dns`. Put the new address of `ingress` in
-  `modules/microvms/dns.nix`, as in
+  Anderson's address with that of `dns`. If Anderson is the nameserver for all lookups, remove
+  it there before the reinstall, or tailnet devices could lose DNS while Jupiter is offline.
+  Put the new address of `ingress` in `modules/microvms/dns.nix`, as in
   [Manual steps](../guides/manual-steps.md#1-point-tailscale-at-the-new-machines).
-- **1Password:** rename the `tycho` entry in **Homelab AGE keys** to `jupiter`, and change the
-  path in the [deploy guide](../guides/deploy-server.md#install-from-scratch).
-- **Secrets file**, by the user: add keys for `identity`, `access`, `matrix` and `ai`, and their
-  public halves in `modules/hosts/jupiter/default.nix`. Without the last two, Matrix alerts and
-  the AI gateway don't work through Teleport. `donnager-teleport-enrollment-key` is unused. The
-  other four keys can be renamed together with `keyOwners` in `microvms.nix`. Remove
-  `synapse-oidc-client-secret`, `grafana-oidc-client-secret` and `litellm-oidc-client-secret`,
-  which Jupiter now creates itself.
+- **Teleport keys**, by the user: add keys for `identity`, `access`, `matrix` and `ai` to the secrets
+  file, and their public halves to `modules/hosts/jupiter/default.nix`. Without the last two, Matrix
+  alerts and the AI gateway don't work through Teleport.

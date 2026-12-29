@@ -36,8 +36,8 @@ bots and roles, and revoke the Grafana token.
   opens `127.0.0.1:9900` to the `hookshot-webhook` app on `matrix`. The bot can reach only
   that app and has no Matrix token or SSH role. Its key must not be shared with a node or an
   MCP bot.
-- The tunnel and its Teleport resources exist only while
-  `deployment.grafanaHookshotPublicKey` is set.
+- The tunnel runs only while `deployment.grafanaHookshotPublicKey` is set. Without the key, Teleport
+  keeps the bot, role and token that were applied earlier, so delete them there too.
 - The agent on `matrix` serves that app, so alerts need that VM's Teleport key.
 - Restart `access` before `monitoring` when the bot's key changes, because `access` registers it.
 - Hookshot may post the whole payload if it has no `text` field, so never send Grafana's

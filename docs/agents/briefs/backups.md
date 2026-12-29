@@ -18,7 +18,7 @@ Done when: `jupiter` builds, the test suites pass, and one packaged command, rea
 
 ## Constraints
 - Don't start before the new layout and encryption are deployed. Deploying needs the user's explicit request.
-- It works just by deploying it to the running Jupiter. Existing volumes keep their data. Images that were created without checksums are converted once, and an interrupted conversion loses nothing.
+- It works just by deploying it to the running Jupiter. Existing volumes keep their data.
 - A VM whose volumes exist starts without contacting the Storage Box. If the box is unreachable, only backups stop.
 - A volume that should be in the backup is never replaced by an empty one because the box is unreachable, the backup repository isn't found or a restore was interrupted. The VM stays off instead.
 - A backup that finds an expected volume missing fails. Otherwise the latest backup would lack that volume, and the next start would create it empty.
@@ -28,7 +28,7 @@ Done when: `jupiter` builds, the test suites pass, and one packaged command, rea
 
 ## Decisions
 - Build it after the new layout and encryption are deployed, by the user's choice. The reinstall for those two starts fresh, because the old server holds nothing the user wants to keep. So nothing is migrated from it, and only later reinstalls benefit from the backups.
-- Volumes stay raw image files on btrfs, but with copy-on-write on, because the user requires checksums. microvm.nix creates images with `chattr +C`. That turns checksums off, so RAID1 [can't tell which copy is good](https://github.com/kdave/btrfs-progs/blob/master/Documentation/ch-scrub-intro.rst). Images also keep the databases on a real disk and a VM's files out of Jupiter's filesystem. Slower random writes on the HDDs are accepted, because the databases are expected to be small.
+- Volumes stay raw image files on btrfs, but with copy-on-write on, because the user requires checksums. [The encryption brief](encryption.md) creates them that way. microvm.nix's own `chattr +C` turns checksums off, so RAID1 [can't tell which copy is good](https://github.com/kdave/btrfs-progs/blob/master/Documentation/ch-scrub-intro.rst). Images also keep the databases on a real disk and a VM's files out of Jupiter's filesystem. Slower random writes on the HDDs are accepted, because the databases are expected to be small.
 - Back up from Jupiter, from one atomic btrfs snapshot of all volumes, because each PostgreSQL keeps its data and WAL on one volume, which makes the snapshot [a valid backup](https://www.postgresql.org/docs/17/backup-file.html) without dumps.
 - Exclude the Docker disks, because their content is downloaded again, and Prometheus, Loki and Tempo, because the user accepts losing that history. Jupiter's own files are left out, because the flake and 1Password restore them. Tailscale state and SSH host keys are included, so that `dns` and `ingress` keep their addresses.
 - Use restic, because it encrypts before upload, [Hetzner supports it](https://docs.hetzner.com/storage/storage-box/access/access-ssh-rsync-borg) and it can copy a backup to a second place later.
@@ -65,3 +65,4 @@ Done when: `jupiter` builds, the test suites pass, and one packaged command, rea
 
 ## Changes
 - 2026-12-22: Moved after the new layout and encryption instead of going live with the reinstall, because the user wants those deployed first. Existing volumes therefore have to be converted, and the restore check must not touch real data.
+- 2026-12-22: Existing images don't have to be converted any more, because the user moved creating them with checksums into [the encryption brief](encryption.md).

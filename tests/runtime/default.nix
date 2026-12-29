@@ -5,6 +5,8 @@ let
   vms = removeAttrs jupiter.deployment.vmAddresses [ "jupiter" ];
 in
 {
+  imports = [ ./jupiter-disks.nix ];
+
   perSystem = { pkgs, system, ... }: {
     checks = lib.optionalAttrs (system == jupiter.nixpkgs.hostPlatform.system) {
       # Jupiter's real network settings and check command, with network namespaces in place of the VMs.
@@ -115,8 +117,10 @@ in
                   assert kept == [f"{address}/32"], f"{name} has {kept}"
 
           with subtest("the check command notices missing rules"):
-              machine.succeed("nft add rule inet nixos-fw forward-allow accept")
+              machine.succeed("nft add rule inet nixos-fw forward-allow meta l4proto tcp accept")
               fails_with("which isn't allowed")
+              machine.succeed("nft add rule inet nixos-fw forward-allow meta l4proto udp accept")
+              fails_with("over UDP, which isn't allowed")
               machine.succeed("nft flush chain inet nixos-fw forward-allow")
               fails_with("which is allowed")
               machine.succeed("nft flush chain inet vm-sources prerouting")

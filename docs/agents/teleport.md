@@ -4,7 +4,7 @@ Last checked: 2026-12-27
 
 The user's guide is [Add a machine to Teleport](../guides/add-teleport-machine.md).
 
-- The control plane runs in Docker on the `access` VM. Each machine, `access` included, runs a
+- The control plane runs in Docker on the `access` VM. Each machine with a key runs a
   native agent that connects to `teleport.cimbulka.net:443`. There is no enrollment broker.
 - The control plane runs Teleport 19. The agents and `tbot` stay on nixpkgs' version 18, because
   nixpkgs has no 19. Teleport supports agents one major version behind the server, not ahead of it.
@@ -23,16 +23,15 @@ The user's guide is [Add a machine to Teleport](../guides/add-teleport-machine.m
   token doesn't revoke an identity that was already issued.
 - VMs register as `<role>.jupiter`, because Teleport matches registered names, not DNS. Not yet
   tested: whether `tsh ssh` and `ssh` through `tsh config` accept names with a dot.
-- `jupiter`, `dns`, `ingress` and `monitoring` read the keys of Tycho, Anderson, Behemoth and
-  Thoth, which are still stored under those names (`keyOwners` in the same file). When the user
-  renames a key in the secrets file, remove its entry there.
+- Each machine reads its key from `<machine>-teleport-enrollment-key` in the secrets file.
 - `identity`, `access`, `matrix` and `ai` have no key yet, so their agents are off.
 - Traefik and Teleport run on different VMs. Jupiter creates the certificate between them once,
   in `/var/lib/teleport-origin-tls`. To replace it, delete that folder, restart
   `teleport-origin-tls` on Jupiter, then restart `access` and `ingress`.
 - If Teleport is down, SSH to a VM by jumping through Jupiter, as in
   [Machines and VMs](machines.md).
-- Removing a resource from the startup list doesn't delete it from Teleport.
+- Removing a resource from the startup list doesn't delete it from Teleport, and a resource still on
+  the list comes back when `access` starts. So blocking a key takes both steps, as in the guide.
 
 After a change, check `tsh ls`, log in to each machine as `matyas`, and check that a machine
 reconnects after a restart. `journalctl -u teleport` has the agent's errors.

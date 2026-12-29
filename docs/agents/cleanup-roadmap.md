@@ -38,7 +38,7 @@ are in `AGENTS.md` and the notes next to this file.
 
 Planned in [its brief](briefs/new-layout.md) on 2026-12-22 as two parts. Part 1, the names and
 the split, is on `feat/jupiter-role-vms`. Part 2, the routed network, is on
-`feat/routed-network`. Neither is built on Linux yet. The layout goes live with the reinstall
+`feat/routed-network`. The layout goes live with the reinstall
 in brief 4. What brief 4 needs from it is in
 [Go-live of the new layout](layout-go-live.md), and the result in
 [Machines and VMs](machines.md). The findings in the rest of this file describe the live server
@@ -52,38 +52,13 @@ committed on `main`.
 - **User decision (2026-12-22):** nothing from the old server is kept, because it holds nothing
   the user wants. Brief 4 can wipe the disks without a backup.
 - Between that reinstall and this brief, Jupiter has no backups.
-- Suggestion for brief 4: create the volume images with copy-on-write on from the start. Then
-  backups don't have to convert them.
+- Brief 4 creates the volume images with checksums from the start, so backups don't convert them.
 
 ## 4. Encryption
 
-**Asked for**
-- Full disk encryption that survives unattended reboots of a remote server, with
-  no passphrase typed in.
-- A reinstall and redeploy that is prepared in advance and done in pieces.
-
-**Findings**
-- Both disks are plain btrfs RAID1
-  ([security finding 3](#security-findings-for-briefs-2-to-4)). GRUB boots in legacy BIOS mode with `/boot`
-  inside btrfs, so `/boot` needs a new place.
-- `facter.json` lists no TPM and no UEFI. Hetzner's
-  [UEFI page](https://docs.hetzner.com/robot/dedicated-server/operating-systems/uefi/)
-  doesn't guarantee UEFI for models from before 2021 and doesn't mention TPM.
-- NixOS has `boot.initrd.clevis`, which unlocks LUKS with TPM2, a Tang key server,
-  or a combination, and falls back to interactive unlock. Tang needs networking
-  in the initrd and a second machine.
-- SSH in the initrd is the usual manual fallback:
-  [NixOS wiki](https://wiki.nixos.org/wiki/Remote_disk_unlocking).
-- Tycho's SOPS age key is at `/var/lib/sops-nix/key.txt` and must be restored or
-  replaced during a reinstall.
-
-**Ask**
-- What is the threat: a swapped or discarded disk, or someone with access to the
-  running server?
-- Is there a second always-on machine that could run Tang, and where?
-- How long may services be down during the reinstall?
-
-**Check on the server:** `ls /sys/class/tpm`.
+Planned in [its brief](briefs/encryption.md) on 2026-12-22 as two parts. Part 1, encryption and
+the reinstall, is on `feat/encryption`, on top of the new layout. It has not been installed. Part 2,
+the disk alert, comes after the reinstall. The result is in [Jupiter's disks](disks.md).
 
 ## Security findings for briefs 2 to 4
 
@@ -123,7 +98,8 @@ addresses, which the Tailscale policy has to block. See
 **3. The disks aren't encrypted.** The SOPS age key and every guest volume (Teleport's CA,
 Pocket ID's database, Matrix data, AI provider logins) can be read by anyone who has a disk.
 The realistic case is a failed RAID disk that is replaced and can't be wiped. Without
-encryption, plan to rotate every secret after a disk swap.
+encryption, plan to rotate every secret after a disk swap. The reinstall fixes this; see
+[Jupiter's disks](disks.md).
 
 **8. There are no backups of state that can't be recreated.** It exists only on guest
 volumes: Matrix and MAS database passwords, MAS signing and encryption keys, Hookshot's keys,

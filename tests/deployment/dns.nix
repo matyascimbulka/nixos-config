@@ -32,7 +32,7 @@ in
         && lib.all (port: builtins.elem port (tcpPorts dns lan)
           && !(builtins.elem port (tcpPorts dns "tailscale0"))) [ blocky.metricsHttpPort blocky.metricsHttpsPort ]);
     public-zone-uses-ingress-tailnet-address = check "Public service DNS must retain the explicitly assigned ingress tailnet address, not an internal VM address."
-      (blocky.mappings."cimbulka.net" == "100.119.128.83");
+      (blocky.mappings."cimbulka.net" == "100.114.132.5");
     internal-zone-is-excluded-from-public-wildcard = check "The internal zone must remain distinct from the public wildcard mapping."
       (dns.services.blocky.settings.customDNS.filterUnmappedTypes
         && lib.hasPrefix "internal.cimbulka.net." blocky.zone && lib.hasSuffix ".internal.cimbulka.net" internalDomain

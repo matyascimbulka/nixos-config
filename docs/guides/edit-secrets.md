@@ -72,15 +72,11 @@ These keep working after a reinstall.
 | --- | --- | --- |
 | `pocket-id-encryption-key` | `openssl rand -base64 32`. It protects data Pocket ID has stored, so don't change it while you keep that data. | `identity` |
 | `grafana-secret-key` | `openssl rand -hex 32`. It protects secrets in Grafana's database, so don't change it while you keep that data. | `monitoring` |
-| `tycho-teleport-enrollment-key` | [Make a Teleport key](add-teleport-machine.md#1-make-a-key) | Jupiter |
-| `anderson-teleport-enrollment-key` | The same, with its own key | `dns` |
-| `behemoth-teleport-enrollment-key` | The same, with its own key | `ingress` |
-| `donnager-teleport-enrollment-key` | The same, with its own key | Nothing any more |
-| `thoth-teleport-enrollment-key` | The same, with its own key | `monitoring` |
+| `jupiter-teleport-enrollment-key` | [Make a Teleport key](add-teleport-machine.md#1-make-a-key) | Jupiter |
+| `dns-teleport-enrollment-key` | The same, with its own key | `dns` |
+| `ingress-teleport-enrollment-key` | The same, with its own key | `ingress` |
+| `monitoring-teleport-enrollment-key` | The same, with its own key | `monitoring` |
 | `hookshot-tbot-key` | The same, with its own key named `grafana-hookshot`. Its public key goes in `deployment.grafanaHookshotPublicKey` in `modules/hosts/jupiter/default.nix`. | `monitoring` |
-
-The Teleport keys of Jupiter, `dns`, `ingress` and `monitoring` still carry their old names.
-The configuration knows which is which, so don't rename one without asking the agent to update it.
 
 Each Teleport key has a public half in `modules/hosts/jupiter/default.nix`. Change
 both halves together, and restart `access` before the machine that uses the key.

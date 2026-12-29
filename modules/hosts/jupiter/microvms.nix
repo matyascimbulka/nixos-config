@@ -9,8 +9,6 @@ in
       inherit (config.deployment) vmAddresses;
       publicKeys = config.deployment.teleportEnrollmentPublicKeys;
       machines = lib.mapAttrs (_: vm: vm.config.config) config.microvm.vms // { jupiter = config; };
-      # These machines still use the keys stored under their old names.
-      keyOwners = { jupiter = "tycho"; dns = "anderson"; ingress = "behemoth"; monitoring = "thoth"; };
       grafanaMcpEnabled = machines.monitoring.deployment.grafana.mcp.enable && machines.monitoring.services.grafana.enable;
       grafanaMcpTools = [
         "search_dashboards" "get_dashboard_by_uid" "get_dashboard_panel_queries"
@@ -212,9 +210,7 @@ in
           grafana-secret-key = { };
           grafana-mcp-token = lib.mkIf grafanaMcpEnabled { };
           ${hookshotKey} = lib.mkIf hookshotEnabled { };
-        } // lib.mapAttrs' (name: _: lib.nameValuePair (secretName name) (lib.mkIf (enroll name) {
-          key = secretName (keyOwners.${name} or name);
-        })) machines;
+        } // lib.mapAttrs' (name: _: lib.nameValuePair (secretName name) (lib.mkIf (enroll name) { })) machines;
         templates = {
           "cloudflare-dns.env" = {
             mode = "0400";
