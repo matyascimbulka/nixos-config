@@ -4,19 +4,20 @@ let
 in
 {
   flake = {
-    nixosConfigurations.tycho = inputs.nixpkgs.lib.nixosSystem {
+    nixosConfigurations.jupiter = inputs.nixpkgs.lib.nixosSystem {
       modules = [
         inputs.microvm.nixosModules.host
-        config.flake.modules.nixos.tycho
+        config.flake.modules.nixos.jupiter
       ];
     };
 
-    modules.nixos.tycho = { config, lib, ... }: {
+    modules.nixos.jupiter = { config, lib, ... }: {
       imports = [
-        flakeConfig.flake.modules.nixos.tycho-disko
-        flakeConfig.flake.modules.nixos.tycho-network
-        flakeConfig.flake.modules.nixos.tycho-microvm-bridge
-        flakeConfig.flake.modules.nixos.tycho-microvms
+        flakeConfig.flake.modules.nixos.jupiter-disko
+        flakeConfig.flake.modules.nixos.jupiter-network
+        flakeConfig.flake.modules.nixos.jupiter-microvm-bridge
+        flakeConfig.flake.modules.nixos.jupiter-microvms
+        flakeConfig.flake.modules.nixos.jupiter-teleport-origin-tls
 
         flakeConfig.flake.modules.nixos.server-profile
         flakeConfig.flake.modules.nixos.sops
@@ -31,7 +32,7 @@ in
         detected.dhcp.enable = false;
       };
 
-      networking.hostName = "tycho";
+      networking.hostName = "jupiter";
 
       sops = {
         defaultSopsFile = ./sops.yaml;
@@ -44,20 +45,16 @@ in
       deployment = {
         enableGrafanaMcp = true;
         teleportEnrollmentPublicKeys = {
-          anderson = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJOEEX6iVT9Sbxc8XlFtawwW5E+jAudg153g9TgkpGZb";
-          behemoth = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAILAg1YxMHN7nZYXHMnOIPeA6LuPCIxCAQPDcFia2OqKW";
-          thoth = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIKoIgSE9ZS46l6PilXQNBOq0WLy90/PkgsTKnWJ9yYQH";
-          tycho = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIH0T0TgqxKSeQX6zdguVylcUQEYLkZdPNZsfddyyZB6Y";
-          donnager = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIA7/0u7Il/xDTitcQafXcEVTWYBpYT/mHzAosv8a0Zow";
+          dns = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJOEEX6iVT9Sbxc8XlFtawwW5E+jAudg153g9TgkpGZb";
+          ingress = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAILAg1YxMHN7nZYXHMnOIPeA6LuPCIxCAQPDcFia2OqKW";
+          monitoring = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIKoIgSE9ZS46l6PilXQNBOq0WLy90/PkgsTKnWJ9yYQH";
+          jupiter = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIH0T0TgqxKSeQX6zdguVylcUQEYLkZdPNZsfddyyZB6Y";
         };
         tailscale = {
           interfaces = [ "wan0" "microvm-br" ];
           metricsInterfaces = [ "microvm-br" ];
         };
-        alloy = {
-          httpInterfaces = [ "microvm-br" ];
-          lokiEndpoint = "http://thoth.internal.cimbulka.net:3100/loki/api/v1/push";
-        };
+        alloy.httpInterfaces = [ "microvm-br" ];
         grafanaHookshotPublicKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAINTRrCFX2urhwxxa2l5FRR54ZMeagy+IHAH6vkXLUcYM";
       };
 
