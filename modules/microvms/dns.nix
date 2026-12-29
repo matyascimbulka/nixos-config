@@ -22,7 +22,7 @@ in
           dnsInterfaces = [ "tailscale0" ];
           metricsInterfaces = [ lanInterface ];
           upstreams = [ "1.1.1.1" "1.0.0.1" ];
-          mappings."cimbulka.net" = "100.119.128.83";
+          mappings."cimbulka.net" = "100.114.132.5";
           zone = ''
             internal.cimbulka.net. 300 IN TXT "internal-only"
           '';
