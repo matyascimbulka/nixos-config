@@ -120,7 +120,7 @@
         };
 
         virtualisation.oci-containers.containers.traefik = {
-          image = "traefik:v3.7.17";
+          image = "traefik:v3.8.3";
 
           autoStart = true;
 

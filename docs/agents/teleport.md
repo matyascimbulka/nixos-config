@@ -1,11 +1,13 @@
 # Teleport
 
-Last checked: 2026-12-22
+Last checked: 2026-12-27
 
 The user's guide is [Add a machine to Teleport](../guides/add-teleport-machine.md).
 
 - The control plane runs in Docker on the `access` VM. Each machine, `access` included, runs a
   native agent that connects to `teleport.cimbulka.net:443`. There is no enrollment broker.
+- The control plane runs Teleport 19. The agents and `tbot` stay on nixpkgs' version 18, because
+  nixpkgs has no 19. Teleport supports agents one major version behind the server, not ahead of it.
 - `modules/hosts/jupiter/microvms.nix` creates a `<machine>-node` token for each public key in
   `deployment.teleportEnrollmentPublicKeys`. `access` applies the tokens when it starts, so it
   restarts before a machine with a new key. Don't run `tctl create` for these machines.
@@ -34,3 +36,14 @@ The user's guide is [Add a machine to Teleport](../guides/add-teleport-machine.m
 
 After a change, check `tsh ls`, log in to each machine as `matyas`, and check that a machine
 reconnects after a restart. `journalctl -u teleport` has the agent's errors.
+
+## Startup resources and built-in roles
+
+Teleport creates its built-in roles, such as `editor`, only after it has applied the startup
+resources. A startup user with one of them stops an empty server with `role editor is not found`.
+So every role of a startup user has to be in the startup resources too, and a test checks this. The
+order inside the list doesn't matter.
+
+**User decision (2026-12-27):** `matyas` has our own `matyas-admin` role in place of `editor` and
+`auditor`. It allows every admin action, which gives little extra power, because `editor` can change
+roles, including its own.

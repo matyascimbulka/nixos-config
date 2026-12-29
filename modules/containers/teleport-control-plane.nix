@@ -71,7 +71,7 @@
           }
         ];
         virtualisation.oci-containers.containers.teleport-control-plane = {
-          image = "public.ecr.aws/gravitational/teleport-distroless:18.11.10";
+          image = "public.ecr.aws/gravitational/teleport-distroless:19.0.2";
           entrypoint = "/usr/local/bin/teleport";
           volumes = [ "${configFile}:/etc/teleport/teleport.yaml:ro" "${cfg.dataVolume}:/var/lib/teleport" "${originDirectory}:/etc/teleport/origin:ro" ]
             ++ lib.optional applyStartupResources "${startupResources}:${containerResources}:ro";

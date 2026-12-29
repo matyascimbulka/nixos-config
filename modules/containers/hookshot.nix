@@ -52,7 +52,7 @@
         }];
         deployment.synapse.appServices = [{ file = "${runtime}/registration.json"; inherit service; }];
         virtualisation.oci-containers.containers.hookshot = {
-          image = "ghcr.io/matrix-org/matrix-hookshot:7.6.2";
+          image = "ghcr.io/matrix-org/matrix-hookshot:7.7.0";
           networks = [ "proxy" ];
           dependsOn = [ "synapse" ];
           ports = lib.optional (cfg.webhookLoopbackPort != null) "127.0.0.1:${toString cfg.webhookLoopbackPort}:9000";

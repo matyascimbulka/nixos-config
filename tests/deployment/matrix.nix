@@ -8,6 +8,8 @@ let
     suffix = ":${target}:ro";
     mount = lib.findFirst (lib.hasSuffix suffix) (throw "Missing read-only mount at ${target}.") containers.${container}.volumes;
   in builtins.fromJSON (builtins.readFile (lib.removeSuffix suffix mount));
+  masSettings = builtins.fromJSON (builtins.readFile (lib.findFirst (lib.hasSuffix "-mas-base.yaml")
+    (throw "Missing MAS settings.") (lib.splitString " " matrix.systemd.services.mas-state.script)));
   synapseSettings = readMount "synapse" "/etc/synapse/homeserver.yaml";
 in
 {
@@ -21,26 +23,32 @@ in
         && discovery == { "m.homeserver".base_url = "https://matrix.cimbulka.net"; }
         && settings.default_server_config."m.homeserver" == discovery."m.homeserver"
         && settings.disable_custom_urls);
-    synapse-has-private-database = check "Synapse must publish only its client listener and reach PostgreSQL on a dedicated private network."
-      (containers ? synapse && containers ? matrix-postgres && (let
+    one-private-database-server = check "Synapse and MAS must share one unpublished PostgreSQL, each with its own database."
+      (sameMembers (builtins.filter (name: lib.hasInfix "postgres:" containers.${name}.image) (builtins.attrNames containers)) [ "postgres" ]
+        && sameMembers matrix.deployment.postgres.databases [ "synapse" "mas" ]
+        && containers.postgres.autoStart && containers.postgres.ports == [ ]
+        && lib.any (volume: volume.mountPoint == matrix.deployment.postgres.dataDirectory) matrix.microvm.volumes);
+    synapse-uses-its-database = check "Synapse must publish only its client listener and reach PostgreSQL on the private network."
+      (containers ? synapse && (let
         synapse = containers.synapse;
-        database = containers.matrix-postgres;
         settings = synapseSettings;
-      in synapse.ports == [ "8008:8008" ] && database.ports == [ ]
-        && sameMembers synapse.networks [ "proxy" "matrix-db" ] && database.networks == [ "matrix-db" ]
-        && lib.hasInfix "--internal" matrix.systemd.services.matrix-db-network.script
+        units = matrix.systemd.services;
+        inherit (units.${synapse.serviceName}) requires after;
+      in synapse.ports == [ "8008:8008" ]
+        && builtins.elem "synapse-state.service" requires && builtins.elem "synapse-state.service" after
+        && builtins.elem "postgres-credentials.service" units.synapse-state.requires
+        && builtins.elem "postgres-credentials.service" units.synapse-state.after
+        && sameMembers synapse.networks [ "proxy" "postgres" ] && builtins.elem "postgres" synapse.dependsOn
         && settings.server_name == "cimbulka.net"
         && settings.public_baseurl == "https://matrix.cimbulka.net/"
         && settings.listeners == [{ port = 8008; type = "http"; tls = false; x_forwarded = true; resources = [{ names = [ "client" ]; }]; }]
         && settings.federation_domain_whitelist == [ ] && settings.trusted_key_servers == [ ]
         && !settings.enable_registration && !settings.allow_guest_access && !settings.password_config.enabled
-        && settings.database.name == "psycopg2" && settings.database.args.host == "matrix-postgres"
-        && settings.database.args.user == "synapse" && !(settings.database.args ? password)
-        && builtins.elem "/run/matrix-db/pgpass:${settings.database.args.passfile}:ro" synapse.volumes
+        && settings.database.name == "psycopg2" && settings.database.args.host == "postgres"
+        && settings.database.args.user == "synapse" && settings.database.args.database == "synapse" && !(settings.database.args ? password)
+        && builtins.elem "/run/synapse/pgpass:${settings.database.args.passfile}:ro" synapse.volumes
         && builtins.elem "/var/lib/matrix-synapse:/data" synapse.volumes
-        && builtins.elem "/var/lib/matrix-postgres-mas/data:/var/lib/postgresql/data" database.volumes
-        && lib.all (path: lib.any (volume: volume.mountPoint == path) matrix.microvm.volumes)
-          [ "/var/lib/matrix-synapse" "/var/lib/matrix-postgres-mas" ]));
+        && lib.any (volume: volume.mountPoint == "/var/lib/matrix-synapse") matrix.microvm.volumes));
     mas-handles-matrix-authentication = check "Synapse must delegate login to MAS and support QR rendezvous."
       (let
         synapse = containers.synapse;
@@ -55,20 +63,22 @@ in
           source = host.sops.secrets.synapse-oidc-client-secret.path;
           consumedPaths = lib.splitString " " matrix.systemd.services.${containers.mas.serviceName}.preStart;
         });
-    mas-has-private-database = check "MAS and its dedicated database must start, and only MAS may publish a port."
-      (containers ? mas && containers ? mas-postgres
-        && containers.mas.autoStart && containers.mas-postgres.autoStart
-        && containers.mas.ports == [ "8080:8080" ] && containers.mas-postgres.ports == [ ]
-        && containers.mas.networks == [ "proxy" "mas-db" ] && containers.mas-postgres.networks == [ "mas-db" ]
-        && builtins.elem "mas-postgres" containers.mas.dependsOn
-        && lib.hasInfix "--internal" matrix.systemd.services.mas-db-network.script
+    mas-uses-its-database = check "MAS must start and reach its own database on the private network."
+      (containers ? mas && containers.mas.autoStart && containers.mas.ports == [ "8080:8080" ]
+        && containers.mas.networks == [ "proxy" "postgres" ] && builtins.elem "postgres" containers.mas.dependsOn
+        && masSettings.database.host == "postgres" && masSettings.database.username == "mas" && masSettings.database.database == "mas"
+        && lib.hasInfix "/run/postgres-credentials/mas-password" matrix.systemd.services.mas-state.script
         && lib.any (volume: volume.mountPoint == "/var/lib/matrix-authentication") matrix.microvm.volumes);
-    mas-trusts-only-ingress = check "MAS must take client addresses from ingress and nothing else, or its rate limits treat every visitor as one."
+    mas-keys-come-before-the-database = check "MAS must create its keys before the shared database exists, and check for that database before replacing one."
       (let
-        script = matrix.systemd.services.mas-state.script;
-        settings = builtins.fromJSON (builtins.readFile (lib.findFirst (lib.hasSuffix "-mas-base.yaml")
-          (throw "Missing MAS settings.") (lib.splitString " " script)));
-      in (settings.http.trusted_proxies or [ ]) == [ "${deploymentHelpers.vmAddresses.ingress}/32" ]);
+        state = matrix.systemd.services.mas-state;
+        database = matrix.systemd.services.${containers.postgres.serviceName};
+        inherit (matrix.deployment.postgres) versionFile;
+      in builtins.match ".*\\[ -e ${lib.escapeRegex versionFile} ]; then\n[^\n]*>&2\n *exit 1\n.*" state.script != null
+        && builtins.elem "mas-state.service" database.requires && builtins.elem "mas-state.service" database.after
+        && builtins.elem "postgres-credentials.service" state.requires && builtins.elem "postgres-credentials.service" state.after);
+    mas-trusts-only-ingress = check "MAS must take client addresses from ingress and nothing else, or its rate limits treat every visitor as one."
+      ((masSettings.http.trusted_proxies or [ ]) == [ "${deploymentHelpers.vmAddresses.ingress}/32" ]);
     hookshot-registration-is-private = check "Hookshot must share its runtime registration with Synapse without publishing its appservice listener."
       (containers ? hookshot && (let
         hookshot = containers.hookshot;

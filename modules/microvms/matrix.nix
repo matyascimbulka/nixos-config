@@ -9,12 +9,14 @@ in
       hookshotOriginPort = 9900;
     in
     {
-      imports = [ nixos.microvm-docker-profile nixos.element-web nixos.synapse nixos.hookshot nixos.mas ];
+      imports = [ nixos.microvm-docker-profile nixos.element-web nixos.postgres nixos.synapse nixos.hookshot nixos.mas ];
 
       networking.hostName = "matrix";
 
       deployment = {
         microvm.connectsTo.ingress = [ 443 ]; # MAS signs users in through Pocket ID's public name.
+
+        postgres.dataDirectory = "/var/lib/matrix-postgres";
 
         element-web.homeserverDomain = config.deployment.synapse.domain;
 
@@ -22,7 +24,6 @@ in
           domain = "matrix.cimbulka.net";
           serverName = "cimbulka.net";
           dataDirectory = "/var/lib/matrix-synapse";
-          databaseDirectory = "/var/lib/matrix-postgres-mas";
           mas = {
             endpoint = "http://mas:8080";
             secretFile = "/run/matrix-authentication/synapse-secret";
@@ -68,9 +69,9 @@ in
         interfaces = [{ type = "tap"; id = "vm-matrix"; mac = "02:00:00:00:00:07"; }];
         volumes = [
           { image = "matrix-synapse.img"; mountPoint = config.deployment.synapse.dataDirectory; size = 10240; }
-          { image = "matrix-postgres-mas.img"; mountPoint = config.deployment.synapse.databaseDirectory; size = 10240; }
+          { image = "matrix-postgres.img"; mountPoint = config.deployment.postgres.dataDirectory; size = 12288; }
           { image = "matrix-hookshot.img"; mountPoint = config.deployment.hookshot.dataDirectory; size = 256; }
-          { image = "matrix-mas.img"; mountPoint = config.deployment.mas.dataDirectory; size = 2048; }
+          { image = "matrix-mas.img"; mountPoint = config.deployment.mas.dataDirectory; size = 256; }
         ];
       };
     };

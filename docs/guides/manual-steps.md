@@ -36,12 +36,21 @@ the configuration contains the old one. **Not automated yet.**
 **When:** after every reinstall, straight after step 1. Until an admin exists,
 anyone who can open the site can become the admin.
 
-1. Open <https://id.cimbulka.net> and create the admin account. Use the username
-   `matyas`, because it becomes your Matrix name and the alert bot obeys only that name.
-2. Add a passkey.
-3. Create the groups `grafan-admin` (Grafana administrators) and `admin` (Grafana
-   editors), and add yourself to `grafan-admin`. The first name really is spelled
-   that way in the configuration.
+1. Open <https://id.cimbulka.net>. On **Set up Pocket ID**, create the admin account. Use the
+   username `matyas`, because it becomes your Matrix name and the alert bot obeys only that name.
+2. Add a passkey. If Pocket ID doesn't ask for one, open **My account → Passkeys** within
+   10 minutes. After that, get a login code on `identity` (untested):
+
+   ```sh
+   ssh -J matyas@jupiter matyas@identity.jupiter.internal.cimbulka.net
+   sudo docker exec pocket-id /app/pocket-id one-time-access-token matyas
+   ```
+
+3. Under **Administration → Groups**, create the groups `grafan-admin` (Grafana
+   administrators) and `admin` (Grafana editors), and add yourself to `grafan-admin`. The
+   first name really is spelled that way in the configuration.
+4. If you want other sign-in alerts, open **My account → Preferences** and change **Sign-in
+   notifications**. They start at **Unrecognized browser**, and each person sets their own.
 
 **Why by hand:** a passkey has to be created on your own device. Creating the
 groups is **not automated yet.**
@@ -50,7 +59,8 @@ groups is **not automated yet.**
 
 **When:** after every reinstall, or when you replace a client.
 
-1. In Pocket ID, create three confidential OIDC clients:
+1. In Pocket ID, open **Administration → Clients** and create three **Confidential** clients. A new
+   client lets nobody in, so also set **Who can sign in** on its **Access** tab:
 
    | Client | Callback URL | Who may use it |
    | --- | --- | --- |

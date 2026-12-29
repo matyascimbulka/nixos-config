@@ -6,9 +6,9 @@
       str = description: mkOption { type = types.nonEmptyStr; inherit description; };
       container = config.virtualisation.oci-containers.containers;
       image = {
-        lite = "ghcr.io/berriai/litellm:v1.111.1@sha256:83ead050a8e93842f3468a6cad3c43a0abb267915cdc84a0db8354cfd42dfd7c";
-        bridge = "docker.io/eceasy/cli-proxy-api:v8.1.8@sha256:29717a242f16aa12256b36a2d86f5ac7bbfe2dd002f23ce66eeb27fddbc096c0";
-        db = "docker.io/library/postgres:17.9-bookworm@sha256:47f917f7409eacd22fc5dfb1dee634e1b55cf0c01d1a7eb701be2227a03e0641";
+        lite = "ghcr.io/berriai/litellm:v1.115.1@sha256:77a5829661ef3bcf03ba661ce9e59668ceaab6e1d1dc6dc52b14811209c43110";
+        bridge = "docker.io/eceasy/cli-proxy-api:v8.1.38@sha256:0d70c7f81244a8a90e9a3925325f9cf26a3b420b76cecf3a65a9d52e80405057";
+        db = "docker.io/library/postgres:18.7-bookworm@sha256:d010eedf02d9fddccef1645e12d6ea4154b2b412606e130bc2149740613fcbc0";
       };
       stateMount = name: "${cfg.stateDirectory}/${name}";
       runtime = "/run/ai-gateway";
@@ -104,7 +104,7 @@
           litellm-postgres = {
             image = image.db;
             networks = [ "litellm-db" ];
-            volumes = [ "${stateMount "postgres"}:/var/lib/postgresql/data" "${runtime}/database-password:${runtime}/database-password:ro" ];
+            volumes = [ "${stateMount "postgres"}:/var/lib/postgresql" "${runtime}/database-password:${runtime}/database-password:ro" ];
             environment = { POSTGRES_USER = "litellm"; POSTGRES_DB = "litellm"; POSTGRES_PASSWORD_FILE = "${runtime}/database-password"; };
           };
           claude-bridge = {
@@ -130,7 +130,7 @@
               test "$(docker network inspect -f '{{.Internal}}' litellm-db)" = true
             '';
           };
-          # Internal secrets live beside the database they belong to, as MAS's do.
+          # Internal secrets live beside the database they belong to.
           ai-gateway-prepare = {
             description = "Prepare private AI gateway storage and secrets";
             unitConfig.RequiresMountsFor = cfg.stateDirectory;
