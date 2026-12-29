@@ -82,7 +82,7 @@ in
     };
     grafana-oauth-secret-wiring = credentialWiring {
       vm = "monitoring"; service = "grafana"; name = "grafana-oidc-client-secret";
-      source = host.sops.secrets.grafana-oidc-client-secret.path;
+      source = "/var/lib/pocket-id-secrets/grafana-oidc-client-secret";
       consumedPaths = [ oauth.client_secret ];
       formatPath = path: "$__file{${path}}";
     };
@@ -101,8 +101,8 @@ in
         && oauth.token_url == "${idUrl}/api/oidc/token"
         && oauth.api_url == "${idUrl}/api/oidc/userinfo"
         && oauth.jwk_set_url == "${idUrl}/.well-known/jwks.json");
-    grafana-oauth-maps-dedicated-org-admin-group = check "Pocket ID grafan-admin must grant organization Admin, while admin remains Editor and server admin stays disabled."
-      (oauth.role_attribute_path == "contains(groups || `[]`, 'grafan-admin') && 'Admin' || contains(groups || `[]`, 'admin') && 'Editor' || 'Viewer'"
+    grafana-oauth-maps-dedicated-org-admin-group = check "Pocket ID's grafana-admin must grant organization Admin and grafana-editor Editor, while server admin stays disabled."
+      (oauth.role_attribute_path == "contains(groups || `[]`, 'grafana-admin') && 'Admin' || contains(groups || `[]`, 'grafana-editor') && 'Editor' || 'Viewer'"
         && !oauth.allow_assign_grafana_admin && !oauth.skip_org_role_sync);
     resolver-keeps-host-as-default-dns-route = check "The monitoring VM must let Jupiter's DNS resolve the public Pocket ID hostname used by OAuth."
       monitoring.systemd.network.networks.lan.networkConfig.DNSDefaultRoute;

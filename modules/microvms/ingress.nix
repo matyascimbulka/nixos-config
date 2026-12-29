@@ -17,6 +17,8 @@ in
         synapse = { vm = "matrix"; port = 8008; };
         mas = { vm = "matrix"; port = 8080; };
       };
+      # For routes the internet may reach through the tunnel. All others are only for the tailnet and the VMs.
+      public.entryPoints = [ "websecure" "tunnel" ];
       url = { vm, port, scheme ? "http" }: "${scheme}://${vm}.jupiter.internal.cimbulka.net:${toString port}";
     in
     {
@@ -35,6 +37,7 @@ in
           portsByInterface = {
             ${lanInterface} = [ 80 443 8080 ];
             tailscale0 = [ 80 443 8080 ];
+            lo = [ 8443 ]; # The tunnel connector runs on this VM.
           };
           dnsServer = config.deployment.microvm.gateway;
           acmeEmail = "matyas.cimbulka@gmail.com";
@@ -43,22 +46,28 @@ in
           dynamicConfig.http = {
             routers = lib.mapAttrs (name: router: { entryPoints = [ "websecure" ]; service = name; } // router) {
               pocket-id.rule = "Host(`id.cimbulka.net`)";
-              teleport-control-plane.rule = "Host(`teleport.cimbulka.net`)";
-              grafana.rule = "Host(`grafana.cimbulka.net`)";
+              # Pocket ID reads an encoded slash as a slash, which would get past the path checks.
+              pocket-id-public = {
+                entryPoints = [ "tunnel" ];
+                rule = "Host(`id.cimbulka.net`) && !PathPrefix(`/api/admin`) && !PathPrefix(`/api/signup/setup`) && !PathRegexp(`(?i)%2f`)";
+                service = "pocket-id";
+              };
+              teleport-control-plane = public // { rule = "Host(`teleport.cimbulka.net`)"; };
+              grafana = public // { rule = "Host(`grafana.cimbulka.net`)"; };
               ai-gateway = {
                 rule = "Host(`ai.cimbulka.net`)";
                 observability = { accessLogs = false; tracing = false; }; # Keep OIDC callbacks out of ingress telemetry.
               };
-              element-web.rule = "Host(`element.cimbulka.net`)";
-              matrix-client-discovery = {
+              element-web = public // { rule = "Host(`element.cimbulka.net`)"; };
+              matrix-client-discovery = public // {
                 rule = "Host(`cimbulka.net`) && Path(`/.well-known/matrix/client`)";
                 service = "element-web";
                 middlewares = [ "matrix-client-discovery" ];
               };
-              synapse.rule = "${matrixHost} && (PathPrefix(`/_matrix/client/`) || PathPrefix(`/_matrix/media/`) || PathPrefix(`/_synapse/client/rendezvous/`))";
-              mas.rule = "Host(`mas.cimbulka.net`)";
+              synapse = public // { rule = "${matrixHost} && (PathPrefix(`/_matrix/client/`) || PathPrefix(`/_matrix/media/`) || PathPrefix(`/_synapse/client/rendezvous/`))"; };
+              mas = public // { rule = "Host(`mas.cimbulka.net`)"; };
               # MAS answers the login calls of older clients in Synapse's place.
-              mas-compat = {
+              mas-compat = public // {
                 rule = "${matrixHost} && PathRegexp(`^/_matrix/client/(r0|v3|unstable)/(login|logout|logout/all|refresh)$`)";
                 service = "mas";
                 priority = 1000;

@@ -31,66 +31,34 @@ don't work inside Tailscale until this is done.
 **Why by hand:** Tailscale gives a machine a new address when it joins again, and
 the configuration contains the old one. **Not automated yet.**
 
-## 2. Set up Pocket ID
+## 2. Sign in to Pocket ID for the first time
 
-**When:** after every reinstall, straight after step 1. Until an admin exists,
-anyone who can open the site can become the admin.
+**When:** after every reinstall, after step 1. The deploy has already created your account, the
+groups and the apps.
 
-1. Open <https://id.cimbulka.net>. On **Set up Pocket ID**, create the admin account. Use the
-   username `matyas`, because it becomes your Matrix name and the alert bot obeys only that name.
-2. Add a passkey. If Pocket ID doesn't ask for one, open **My account → Passkeys** within
-   10 minutes. After that, get a login code on `identity` (untested):
+1. Make a sign-in link on `identity` (untested):
 
    ```sh
    ssh -J matyas@jupiter matyas@identity.jupiter.internal.cimbulka.net
    sudo docker exec pocket-id /app/pocket-id one-time-access-token matyas
    ```
 
-3. Under **Administration → Groups**, create the groups `grafan-admin` (Grafana
-   administrators) and `admin` (Grafana editors), and add yourself to `grafan-admin`. The
-   first name really is spelled that way in the configuration.
-4. If you want other sign-in alerts, open **My account → Preferences** and change **Sign-in
+   If it can't find the user, `sudo journalctl -u pocket-id-setup` says why.
+
+2. Open the link within an hour. Under **My account → Passkeys**, add a passkey within 10 minutes
+   of signing in. After that, make a new link.
+3. If you want other sign-in alerts, open **My account → Preferences** and change **Sign-in
    notifications**. They start at **Unrecognized browser**, and each person sets their own.
+4. Add the other people who use your sites under **Administration → Users**, and give each of
+   them a login code. Everyone can use Matrix. For Grafana, add the person to `grafana-editor` or
+   `grafana-admin`, and for the AI gateway to `ai-gateway`.
 
-**Why by hand:** a passkey has to be created on your own device. Creating the
-groups is **not automated yet.**
+The administration pages work only over Tailscale. Groups and apps you change there go back to
+what this repository says when `identity` restarts. People you add stay.
 
-## 3. Create the Pocket ID clients
+**Why by hand:** a passkey has to be created on the person's own device.
 
-**When:** after every reinstall, or when you replace a client.
-
-1. In Pocket ID, open **Administration → Clients** and create three **Confidential** clients. A new
-   client lets nobody in, so also set **Who can sign in** on its **Access** tab:
-
-   | Client | Callback URL | Who may use it |
-   | --- | --- | --- |
-   | Matrix | `https://mas.cimbulka.net/upstream/callback/01M82BRDFNG4EK61TR5Y0W3NHQ` | All users |
-   | Grafana | `https://grafana.cimbulka.net/login/generic_oauth` | All users |
-   | AI gateway | `https://ai.cimbulka.net/sso/callback` | Only you, if possible |
-
-   The long code in the Matrix URL is `providerId` in
-   `modules/microvms/matrix.nix`.
-
-2. Pocket ID shows each secret once. Save them in the
-   [secrets file](edit-secrets.md#change-a-secret) as `synapse-oidc-client-secret`,
-   `grafana-oidc-client-secret` and `litellm-oidc-client-secret`.
-
-3. Put the new IDs into the configuration. They are not secret:
-
-   | Value | Setting | File |
-   | --- | --- | --- |
-   | Matrix client ID | `mas.clientId` | `modules/microvms/matrix.nix` |
-   | AI gateway client ID | `ai-gateway.oidc.clientId` | `modules/microvms/ai.nix` |
-   | Your own Pocket ID user ID (the `sub` value, not your email) | `ai-gateway.oidc.adminSubject` | `modules/microvms/ai.nix` |
-   | Grafana client ID | `client_id` | `modules/microvms/monitoring.nix` |
-
-4. [Deploy](deploy-server.md#update-the-running-server), then restart `matrix`,
-   `ai` and `monitoring`.
-
-**Why by hand:** Pocket ID keeps its clients in its own database, which a reinstall
-empties. **Not automated yet:** Pocket ID has an admin API that can create clients.
-
-## 4. Sign in to Teleport for the first time
+## 3. Sign in to Teleport for the first time
 
 **When:** after every reinstall.
 
@@ -108,7 +76,7 @@ empties. **Not automated yet:** Pocket ID has an admin API that can create clien
 
 **Why by hand:** a passkey has to be created on your own device.
 
-## 5. Sign in to the AI subscriptions
+## 4. Sign in to the AI subscriptions
 
 **When:** after every reinstall, or when a provider signs the gateway out.
 
@@ -158,7 +126,7 @@ account.
 **Why by hand:** OpenAI and Anthropic only give access after you approve it in your
 own account.
 
-## 6. Create keys for the AI gateway
+## 5. Create keys for the AI gateway
 
 **When:** after every reinstall, or for a new device or tool.
 
@@ -173,11 +141,11 @@ own account.
 **Why by hand:** the keys are in the gateway's database, which a reinstall empties,
 and each one has to be copied to the device that uses it.
 
-## 7. Create the Grafana service account
+## 6. Create the Grafana service account
 
 **When:** after every reinstall, or when you replace the token.
 
-1. Sign in to <https://grafana.cimbulka.net> as a member of `grafan-admin`. If you
+1. Sign in to <https://grafana.cimbulka.net> as a member of `grafana-admin`. If you
    joined the group just now, sign out and in again.
 2. Create a service account named `grafana-mcp` with the **Editor** role, and a token
    for it.
@@ -188,7 +156,7 @@ and each one has to be copied to the device that uses it.
 **Why by hand:** Grafana can't create service accounts from its configuration files,
 only on its website or through its API. **Not automated yet.**
 
-## 8. Send Grafana alerts to Matrix
+## 7. Send Grafana alerts to Matrix
 
 **When:** after every reinstall.
 

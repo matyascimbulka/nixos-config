@@ -36,6 +36,9 @@ from `main`; see [Go-live of the new layout](layout-go-live.md).
   `ssh -J matyas@jupiter matyas@<role>.jupiter.internal.cimbulka.net`.
 - Every route to an application is in `modules/microvms/ingress.nix`, and the application's
   VM publishes the matching port. Traefik has no access to a Docker socket.
+- The internet reaches only routes on Traefik's `tunnel` entry point, port 8443, which only the
+  Cloudflare connector on `ingress` itself can open. It is published on `127.0.0.1` only, so
+  `check-vm-network` doesn't expect to reach it. A route without `public` there is private.
 - Each VM has its own link to Jupiter, and there is no bridge or DHCP. Jupiter forwards only the
   connections VMs declare in `connectsTo`, plus their traffic to the internet, and drops packets
   that don't come from the link's own address. The whole policy is pinned in

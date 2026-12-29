@@ -72,6 +72,9 @@ To go back to the previous version, run step 2 with `--rollback` after `switch`
 > backups yet. Everything in [Manual steps](manual-steps.md) has to be done
 > again afterwards.
 
+For the first install of the new layout, also do the changes in the
+[go-live note](../agents/layout-go-live.md#changes-outside-this-repository).
+
 This is for the current server. A new server also needs its own disk IDs in
 `modules/hosts/jupiter/disko.nix`, network card and address in
 `modules/hosts/jupiter/networking.nix`, and hardware report in

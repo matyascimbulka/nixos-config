@@ -3,8 +3,8 @@
 Last checked: 2026-12-22
 
 Setup by hand is in the user's manual steps
-[7](../guides/manual-steps.md#7-create-the-grafana-service-account) and
-[8](../guides/manual-steps.md#8-send-grafana-alerts-to-matrix).
+[6](../guides/manual-steps.md#6-create-the-grafana-service-account) and
+[7](../guides/manual-steps.md#7-send-grafana-alerts-to-matrix).
 
 ## Grafana MCP
 
