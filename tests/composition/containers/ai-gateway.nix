@@ -23,11 +23,10 @@ in
   flake.lib.compositionTests.ai-gateway = {
     backends-are-not-published = check "The gateway requires three running backends, none published on the host."
       (lib.all (name: c ? ${name} && c.${name}.ports == []) [ "litellm" "litellm-postgres" "claude-bridge" ]);
-    models-route-by-provider-prefix = check "Wildcards must send claude-* to the bridge and gpt-*/codex-* to ChatGPT, with model discovery."
+    models-route-by-provider-prefix = check "Wildcards must send claude-* to the bridge and gpt-* to ChatGPT, with a health check model and model discovery."
       (liteSettings.model_list == [
         { model_name = "claude-*"; litellm_params = { model = "anthropic/claude-*"; api_base = "http://claude-bridge:8317"; api_key = "os.environ/CLAUDE_BRIDGE_KEY"; }; }
-        { model_name = "gpt-*"; litellm_params.model = "chatgpt/gpt-*"; model_info.mode = "responses"; }
-        { model_name = "codex-*"; litellm_params.model = "chatgpt/codex-*"; model_info.mode = "responses"; }
+        { model_name = "gpt-*"; litellm_params.model = "chatgpt/gpt-*"; model_info = { mode = "responses"; health_check_model = "chatgpt/gpt-6-luna"; }; }
       ] && liteSettings.litellm_settings.check_provider_endpoint);
     internal-secrets-generated-on-volume = check "Internal secrets must be generated on the gateway volume and converge on an existing database unattended."
       (let prepare = units.ai-gateway-prepare; lite = units.${c.litellm.serviceName}; in
