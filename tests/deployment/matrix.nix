@@ -63,12 +63,12 @@ in
         && builtins.elem "mas-postgres" containers.mas.dependsOn
         && lib.hasInfix "--internal" matrix.systemd.services.mas-db-network.script
         && lib.any (volume: volume.mountPoint == "/var/lib/matrix-authentication") matrix.microvm.volumes);
-    mas-trusts-ingress = check "MAS must take client addresses from ingress, or its rate limits treat every visitor as one."
+    mas-trusts-only-ingress = check "MAS must take client addresses from ingress and nothing else, or its rate limits treat every visitor as one."
       (let
         script = matrix.systemd.services.mas-state.script;
         settings = builtins.fromJSON (builtins.readFile (lib.findFirst (lib.hasSuffix "-mas-base.yaml")
           (throw "Missing MAS settings.") (lib.splitString " " script)));
-      in (settings.http.trusted_proxies or [ ]) == [ deploymentHelpers.bridgeSubnet ]);
+      in (settings.http.trusted_proxies or [ ]) == [ "${deploymentHelpers.vmAddresses.ingress}/32" ]);
     hookshot-registration-is-private = check "Hookshot must share its runtime registration with Synapse without publishing its appservice listener."
       (containers ? hookshot && (let
         hookshot = containers.hookshot;

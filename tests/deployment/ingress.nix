@@ -107,9 +107,12 @@ in
         && lib.any (volume: volume.mountPoint == "/var/lib/traefik-acme") ingress.microvm.volumes);
     traces-reach-tempo = tracesReachTempo ingress
       (commandValue "--tracing.otlp.http.endpoint=" containers.traefik.cmd);
-    dns-server-follows-host-bridge = check "Traefik container DNS must use Jupiter's bridge DNS service."
-      (ingress.deployment.traefik.dnsServer == deploymentHelpers.bridgeAddress
-        && builtins.elem "--dns=${deploymentHelpers.bridgeAddress}" containers.traefik.extraOptions);
+    dns-server-follows-host = check "Traefik container DNS must use Jupiter's DNS service."
+      (ingress.deployment.traefik.dnsServer == deploymentHelpers.hostAddress
+        && builtins.elem "--dns=${deploymentHelpers.hostAddress}" containers.traefik.extraOptions);
+    resolver-uses-only-jupiters-dns = check "Ingress must resolve through Jupiter, because it can't reach the DNS VM directly."
+      (builtins.elem "--accept-dns=false" ingress.services.tailscale.extraSetFlags
+        && ingress.systemd.network.networks.lan.networkConfig.DNSDefaultRoute or false);
     wait-online-checks-dns = check "Ingress must wait for working DNS before it joins Tailscale."
       (builtins.elem "--dns" ingress.systemd.network.wait-online.extraArgs);
   };

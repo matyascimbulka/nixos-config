@@ -36,10 +36,27 @@ from `main`; see [Go-live of the new layout](layout-go-live.md).
   `ssh -J matyas@jupiter matyas@<role>.jupiter.internal.cimbulka.net`.
 - Every route to an application is in `modules/microvms/ingress.nix`, and the application's
   VM publishes the matching port. Traefik has no access to a Docker socket.
-- Those published ports are open to every VM on the bridge, and Pocket ID and MAS trust proxy headers
-  from the whole VM network. Both hold only until part 2 of [the brief](briefs/new-layout.md)
-  adds fixed addresses and allow rules. Until then a VM can also reach
-  Synapse paths that the `ingress` routes leave out, such as `/_synapse/admin`.
+- Each VM has its own link to Jupiter, and there is no bridge or DHCP. Jupiter forwards only the
+  connections VMs declare in `connectsTo`, plus their traffic to the internet, and drops packets
+  that don't come from the link's own address. The whole policy is pinned in
+  `tests/deployment/network.nix`.
+- That source check is its own nftables table, because NixOS's reverse path check is `loose` and
+  accepts another VM's address.
+- Packets for a VM that is off are refused, because they would otherwise leave through `wan0`.
+- Traffic between the Tailscale addresses of `jupiter`, `dns` and `ingress` skips these rules.
+  Only each machine's firewall on `tailscale0` and the Tailscale policy limit it, and the policy
+  isn't in this repository.
+- `ingress` ignores Tailscale's DNS settings and uses Jupiter's DNS, because it can't reach `dns`
+  directly.
+- On Jupiter itself, VMs can use only DNS, and `monitoring` also its metrics. SSH to Jupiter
+  is open on `wan0` and `tailscale0`, not on the links to the VMs.
+- Pocket ID and MAS trust proxy headers only from the address of `ingress`, because another VM
+  could otherwise fake client addresses.
+- Loki takes logs, queries and deletions on one port without a login, and every VM has to send
+  logs there. So a compromised VM can still read all logs and ask for deletions.
+- `check-vm-network` on Jupiter proves these rules from inside the VMs. Use it after a change to
+  them. `-A` is needed, because it logs in to the VMs with your key:
+  `ssh -A matyas@jupiter check-vm-network` (untested on the real server).
 - The Docker `proxy` network uses `10.88.0.0/24`. Docker picks its other networks from
   `172.17`–`172.31` and `192.168`, so a fixed range there could already be taken on first boot.
 - Memory sizes are estimates, 19 GiB in total. Compare them with real usage.

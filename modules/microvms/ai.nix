@@ -8,14 +8,18 @@ in
 
     networking.hostName = "ai";
 
-    deployment.ai-gateway = {
-      enable = true;
-      host = "ai.cimbulka.net";
-      stateDirectory = "/var/lib/ai-gateway";
-      oidc = {
-        issuer = "https://id.cimbulka.net";
-        clientId = "be072be0-88db-48b2-862d-f2572d0768d8";
-        adminSubject = "dda157c1-bf90-4c98-842c-f3bc3578f032";
+    deployment = {
+      # LiteLLM signs its admin in through Pocket ID's public name.
+      microvm.connectsTo.ingress = lib.mkIf config.deployment.ai-gateway.enable [ 443 ];
+      ai-gateway = {
+        enable = true;
+        host = "ai.cimbulka.net";
+        stateDirectory = "/var/lib/ai-gateway";
+        oidc = {
+          issuer = "https://id.cimbulka.net";
+          clientId = "be072be0-88db-48b2-862d-f2572d0768d8";
+          adminSubject = "dda157c1-bf90-4c98-842c-f3bc3578f032";
+        };
       };
     };
     virtualisation.oci-containers.containers = lib.mkIf config.deployment.ai-gateway.enable {

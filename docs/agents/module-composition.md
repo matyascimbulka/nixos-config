@@ -67,6 +67,13 @@ modules may still need cleanup to follow them.
 
 - Keep cross-machine wiring explicit in profiles. Do not introduce a shared
   deployment inventory or automatic cross-machine discovery as part of this design.
+- **User decision (2026-12-22):** one exception, Jupiter's `deployment.vmAddresses`. It holds
+  the names and addresses of Jupiter and its VMs, and nothing about services. Jupiter needs
+  them for routes, firewall rules and DNS records. A VM receives only its own address and
+  those it uses, because a table in every VM would restart them all on each change.
+- A VM profile declares the ports it uses on other VMs in `deployment.microvm.connectsTo`, next
+  to the URL or scrape target that needs them. Logs, traces and Teleport, which every VM can
+  need, are in `modules/hosts/jupiter/microvms.nix`. Jupiter turns all of them into forward rules.
 - Give each connection an obvious owner. The monitoring profile supplies remote
   scrape targets; the ingress profile supplies remote proxy destinations; the
   relevant deployment profiles supply DNS, credentials, and storage wiring.

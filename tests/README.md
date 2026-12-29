@@ -47,9 +47,11 @@ evaluates the actual host, all configured guests, and standalone Home Manager.
 Guest evaluation tests are discovered from Jupiter's VM definitions and exposed as
 the `guests` group. Machine suites own the other deployment relationships:
 
-- `jupiter.nix`: expected VM membership, matching guest/TAP identities, bridge/NAT and
-  DHCP/DNS wiring, startup ordering, Tailscale membership, ephemeral debugging homes, and
-  that updating one application VM leaves every other VM's system unchanged.
+- `jupiter.nix`: expected VM membership, matching guest/TAP identities, startup ordering,
+  Tailscale membership, ephemeral debugging homes, and that updating one application VM or its
+  address leaves every other VM's system unchanged.
+- `network.nix`: the address table, routed links, fixed DNS names, source checks, and every
+  allowed connection. A new connection between VMs has to be added to its `policy`.
 - `dns.nix`: Tailscale credentials, DNS/metrics exposure, resolver settings, and public versus
   internal DNS destinations.
 - `ingress.nix`: Traefik, Tunnel and Tailscale credentials, exposure, and every route compared
@@ -103,6 +105,21 @@ nix eval --json .#lib.deploymentTests --apply '
 As with composition diagnostics, `false` is a failing test, not an expected-success
 exception. Some evaluation errors are not caught by `tryEval`.
 
+## Runtime tests
+
+`runtime/default.nix` registers `runtime-vm-network`, a NixOS VM test. It loads Jupiter's
+evaluated firewall tables, routes and DNS settings into one test VM, with a network namespace in
+place of each VM. It runs the packaged `check-vm-network` command there, then breaks the rules and
+expects the command to notice. It also tries to claim a name over DHCP, stops a VM's link, and
+checks access to and from the internet.
+Docker, the services and the real MicroVMs aren't part of it.
+
+```sh
+nix build -L .#checks.x86_64-linux.runtime-vm-network
+```
+
+It needs a Linux builder and is slow without KVM.
+
 ## Composition tests
 
 Run all composition assertions or one suite from the repository root:
@@ -125,7 +142,7 @@ nix build --no-link .#checks.x86_64-linux.composition-docker
 `--no-build` evaluates flake outputs and the composition assertions. The full
 check command also builds registered checks. A composition check's build only
 creates a success marker; it does not build the fixture systems. The system builds
-registered above also run with the full command, as will future registered VM tests.
+registered above also run with the full command, as do the runtime tests.
 The targeted `nix eval` commands evaluate only the requested test results.
 
 Every named test should return `true`. A failed expectation stops evaluation with

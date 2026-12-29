@@ -24,7 +24,7 @@ in
           upstreams = [ "1.1.1.1" "1.0.0.1" ];
           mappings."cimbulka.net" = "100.119.128.83";
           zone = ''
-            internal.cimbulka.net. 300 IN TXT "bridge-only"
+            internal.cimbulka.net. 300 IN TXT "internal-only"
           '';
         };
       };

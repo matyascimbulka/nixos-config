@@ -12,8 +12,6 @@ in
     deployment.pocket-id = {
       domain = "id.cimbulka.net";
       metricsInterfaces = [ config.deployment.microvm.interfaceName ];
-      # Ingress has no fixed address on the bridge, so trust the VM network.
-      trustedProxies = [ "10.77.0.0/24" ];
       dataVolume = "/var/lib/pocket-id";
       smtp = {
         host = "smtp.purelymail.com";

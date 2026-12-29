@@ -15,9 +15,10 @@ in
       imports = [
         flakeConfig.flake.modules.nixos.jupiter-disko
         flakeConfig.flake.modules.nixos.jupiter-network
-        flakeConfig.flake.modules.nixos.jupiter-microvm-bridge
+        flakeConfig.flake.modules.nixos.jupiter-vm-network
         flakeConfig.flake.modules.nixos.jupiter-microvms
         flakeConfig.flake.modules.nixos.jupiter-teleport-origin-tls
+        flakeConfig.flake.modules.nixos.jupiter-check-vm-network
 
         flakeConfig.flake.modules.nixos.server-profile
         flakeConfig.flake.modules.nixos.sops
@@ -32,7 +33,11 @@ in
         detected.dhcp.enable = false;
       };
 
-      networking.hostName = "jupiter";
+      networking = {
+        hostName = "jupiter";
+        # SSH is for people, so not on the links to the VMs.
+        firewall.interfaces = lib.genAttrs [ "wan0" "tailscale0" ] (_: { allowedTCPPorts = config.services.openssh.ports; });
+      };
 
       sops = {
         defaultSopsFile = ./sops.yaml;
@@ -40,9 +45,22 @@ in
         secrets.tailscale-server-oauth = { };
       };
 
-      services.tailscale.authKeyFile = config.sops.secrets.tailscale-server-oauth.path;
+      services = {
+        openssh.openFirewall = false;
+        tailscale.authKeyFile = config.sops.secrets.tailscale-server-oauth.path;
+      };
 
       deployment = {
+        vmAddresses = {
+          jupiter = "10.77.0.1";
+          dns = "10.77.0.2";
+          ingress = "10.77.0.3";
+          identity = "10.77.0.4";
+          access = "10.77.0.5";
+          matrix = "10.77.0.6";
+          ai = "10.77.0.7";
+          monitoring = "10.77.0.8";
+        };
         enableGrafanaMcp = true;
         teleportEnrollmentPublicKeys = {
           dns = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIJOEEX6iVT9Sbxc8XlFtawwW5E+jAudg153g9TgkpGZb";
@@ -51,10 +69,10 @@ in
           jupiter = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIH0T0TgqxKSeQX6zdguVylcUQEYLkZdPNZsfddyyZB6Y";
         };
         tailscale = {
-          interfaces = [ "wan0" "microvm-br" ];
-          metricsInterfaces = [ "microvm-br" ];
+          interfaces = [ "wan0" ];
+          metricsInterfaces = [ "vm-monitoring" ];
         };
-        alloy.httpInterfaces = [ "microvm-br" ];
+        alloy.httpInterfaces = [ "vm-monitoring" ];
         grafanaHookshotPublicKey = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAINTRrCFX2urhwxxa2l5FRR54ZMeagy+IHAH6vkXLUcYM";
       };
 

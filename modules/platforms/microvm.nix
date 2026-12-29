@@ -1,8 +1,23 @@
 {
   flake.modules.nixos.microvm-guest = { config, lib, ... }: {
-    options.deployment.microvm.interfaceName = lib.mkOption {
-      type = lib.types.str;
-      description = "Name assigned to the guest virtio network interface.";
+    options.deployment.microvm = {
+      interfaceName = lib.mkOption {
+        type = lib.types.str;
+        description = "Name assigned to the guest virtio network interface.";
+      };
+      address = lib.mkOption {
+        type = lib.types.str;
+        description = "IPv4 address the host routes to this VM.";
+      };
+      gateway = lib.mkOption {
+        type = lib.types.str;
+        description = "The host's IPv4 address on this VM's link.";
+      };
+      connectsTo = lib.mkOption {
+        type = lib.types.attrsOf (lib.types.listOf lib.types.port);
+        default = { };
+        description = "TCP ports this VM uses on other VMs, by VM name. The host forwards nothing else between VMs.";
+      };
     };
 
     config = {
@@ -60,7 +75,8 @@
             Name = config.deployment.microvm.interfaceName;
           };
 
-          networkConfig.DHCP = lib.mkDefault "ipv4";
+          address = [ "${config.deployment.microvm.address}/32" ];
+          routes = [{ Gateway = config.deployment.microvm.gateway; GatewayOnLink = true; }];
         };
       };
     };

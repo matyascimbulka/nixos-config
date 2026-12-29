@@ -3,7 +3,7 @@ let
   inherit (compositionHelpers) mkSystem extend check failsEvaluation;
   modules = config.flake.modules.nixos;
   selected = [ inputs.microvm.nixosModules.microvm modules.microvm-guest ];
-  active = mkSystem selected { deployment.microvm.interfaceName = "lan0"; };
+  active = mkSystem selected { deployment.microvm = { interfaceName = "lan0"; address = "192.0.2.5"; gateway = "192.0.2.1"; }; };
   renamed = extend active { deployment.microvm.interfaceName = lib.mkForce "guest0"; };
   ssh = extend active { services.openssh.enable = true; };
   noKeygen = extend ssh { services.openssh.generateHostKeys = false; };
@@ -18,9 +18,13 @@ in
         && renamed.config.systemd.network.networks.lan.matchConfig.Name == "guest0");
     interface-name-is-mandatory = check "MicroVM platform should require its deployment interface name."
       (failsEvaluation missingInterface.config.systemd.network.links."10-lan".linkConfig.Name);
-    default-guest-networking = check "MicroVM networking should use networkd and its explicit DHCP network."
-      (active.config.systemd.network.enable && !active.config.networking.useDHCP
-        && active.config.systemd.network.networks.lan.networkConfig.DHCP == "ipv4");
+    routed-guest-networking = check "MicroVM networking should use networkd with a single fixed address, routed through the host."
+      (let lan = active.config.systemd.network.networks.lan; in
+        active.config.systemd.network.enable && !active.config.networking.useDHCP
+        && !(lan.networkConfig ? DHCP) && lan.address == [ "192.0.2.5/32" ]
+        && lan.routes == [{ Gateway = "192.0.2.1"; GatewayOnLink = true; }]);
+    addresses-are-mandatory = check "MicroVM platform should require its address and its gateway."
+      (lib.all failsEvaluation [ missingInterface.config.deployment.microvm.address missingInterface.config.deployment.microvm.gateway ]);
     persists-host-identity = check "MicroVM SSH host identity should have its own persistent volume."
       (lib.any (volume: volume.mountPoint == "/var/lib/ssh" && volume.image == "ssh-host-keys.img") volumes);
     keeps-debugging-homes-ephemeral = check "MicroVM platform should add no user-home volume or host-home share."

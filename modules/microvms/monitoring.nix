@@ -5,8 +5,18 @@ in
 {
   flake.modules.nixos.monitoring-vm = { config, lib, ... }:
     let
-      vm = name: port: "${name}.jupiter.internal.cimbulka.net:${toString port}";
       dockerVms = [ "ingress" "identity" "access" "matrix" "ai" ];
+      # Metrics ports scraped on the other VMs, by Prometheus job.
+      exporters = {
+        system = { port = 12345; vms = [ "dns" ] ++ dockerVms; };
+        tailscale = { port = 9250; vms = [ "dns" "ingress" ]; };
+        pocket-id = { port = 9464; vms = [ "identity" ]; };
+        docker = { port = 8081; vms = dockerVms; };
+        traefik = { port = 8080; vms = [ "ingress" ]; };
+      };
+      targets = job: lib.genAttrs exporters.${job}.vms
+        (name: "${name}.jupiter.internal.cimbulka.net:${toString exporters.${job}.port}");
+      jupiterAddress = config.deployment.microvm.gateway;
       lanInterface = config.deployment.microvm.interfaceName;
       mcp = config.deployment.grafana.mcp;
       mcpEnabled = mcp.enable && config.services.grafana.enable;
@@ -15,6 +25,9 @@ in
       imports = [ nixos.microvm-profile nixos.prometheus nixos.loki nixos.tempo nixos.grafana ];
 
       deployment = {
+        microvm.connectsTo = lib.mkMerge ([
+          { ingress = lib.mkIf config.services.grafana.enable [ 443 ]; } # Grafana signs users in through Pocket ID's public name.
+        ] ++ map ({ port, vms }: lib.genAttrs vms (_: [ port ])) (builtins.attrValues exporters));
         grafana = {
           domain = "grafana.cimbulka.net";
           interfaces = [ lanInterface ];
@@ -22,8 +35,7 @@ in
         loki.interfaces = [ lanInterface ];
         prometheus = {
           interfaces = [ lanInterface ];
-          systemTargets = { jupiter = "10.77.0.1:12345"; }
-            // lib.genAttrs ([ "dns" ] ++ dockerVms) (name: vm name 12345);
+          systemTargets = { jupiter = "${jupiterAddress}:${toString exporters.system.port}"; } // targets "system";
         };
         tempo = {
           apiInterfaces = [ lanInterface ];
@@ -59,7 +71,7 @@ in
             metrics_path = "/metrics";
             static_configs = [
               {
-                targets = [ "10.77.0.1:9250" (vm "dns" 9250) (vm "ingress" 9250) ];
+                targets = [ "${jupiterAddress}:${toString exporters.tailscale.port}" ] ++ builtins.attrValues (targets "tailscale");
               }
             ];
           }
@@ -67,16 +79,16 @@ in
             job_name = "pocket-id";
             metrics_path = "/metrics";
             static_configs = [
-              { targets = [ (vm "identity" 9464) ]; }
+              { targets = builtins.attrValues (targets "pocket-id"); }
             ];
           }
           {
             job_name = "docker";
-            static_configs = [ { targets = map (name: vm name 8081) dockerVms; } ];
+            static_configs = [ { targets = builtins.attrValues (targets "docker"); } ];
           }
           {
             job_name = "traefik";
-            static_configs = [ { targets = [ (vm "ingress" 8080) ]; } ];
+            static_configs = [ { targets = builtins.attrValues (targets "traefik"); } ];
           }
         ];
       };
