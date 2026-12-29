@@ -13,15 +13,19 @@
       stateMount = name: "${cfg.stateDirectory}/${name}";
       runtime = "/run/ai-gateway";
       liteConfig = builtins.toFile "litellm.json" (builtins.toJSON {
-        # Each prefix reaches exactly one subscription; check_provider_endpoint lists real IDs.
-        model_list = [{
-          model_name = "claude-*";
-          litellm_params = { model = "anthropic/claude-*"; api_base = "http://claude-bridge:8317"; api_key = "os.environ/CLAUDE_BRIDGE_KEY"; };
-        }] ++ map (prefix: {
-          model_name = "${prefix}-*";
-          litellm_params.model = "chatgpt/${prefix}-*";
-          model_info.mode = "responses";
-        }) [ "gpt" "codex" ];
+        # Each prefix reaches exactly one subscription; check_provider_endpoint lists real IDs, but only for Claude.
+        model_list = [
+          {
+            model_name = "claude-*";
+            litellm_params = { model = "anthropic/claude-*"; api_base = "http://claude-bridge:8317"; api_key = "os.environ/CLAUDE_BRIDGE_KEY"; };
+          }
+          {
+            model_name = "gpt-*";
+            litellm_params.model = "chatgpt/gpt-*";
+            # LiteLLM can't pick a model to test for a ChatGPT wildcard by itself.
+            model_info = { mode = "responses"; health_check_model = "chatgpt/gpt-6-luna"; };
+          }
+        ];
         general_settings = {
           master_key = "os.environ/LITELLM_MASTER_KEY";
           database_url = "os.environ/DATABASE_URL";

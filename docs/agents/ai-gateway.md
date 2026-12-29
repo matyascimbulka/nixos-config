@@ -1,6 +1,6 @@
 # AI gateway
 
-Last checked: 2026-12-22
+Last checked: 2026-12-29
 
 LiteLLM on the `ai` VM (`modules/containers/ai-gateway.nix`) serves Claude Code and Codex
 from the user's own subscriptions. Setup by hand is in the user's
@@ -13,8 +13,19 @@ from the user's own subscriptions. Setup by hand is in the user's
   key.
 - There are no provider API keys and no paid fallback. A failed subscription login must
   not move a request to another provider.
-- `claude-*`, `gpt-*` and `codex-*` are wildcard routes, so new models need no deploy.
-  `/v1/models` lists the IDs each provider reports. It doesn't prove inference works.
+- **User decision (2026-12-29):** `claude-*` and `gpt-*` are wildcard routes, not a fixed
+  list, so new models need no deploy.
+- `/v1/models` lists the IDs the Claude bridge reports. For ChatGPT it lists LiteLLM's own
+  catalogue, which LiteLLM downloads when it starts. That includes retired models, which
+  OpenAI refuses with a 400 "not supported when using Codex with a ChatGPT account".
+  [OpenAI's list](https://learn.chatgpt.com/docs/models) has the current ones.
+- **Test connection** in the dashboard sends a request to `health_check_model` for `gpt-*`.
+  It checks the login and that one model, not the others. Without the setting, LiteLLM
+  1.115.1 finds no ChatGPT model to test. Change it when OpenAI retires that model.
+- A streamed ChatGPT request that fails with `Stream must be set to true` is a
+  [LiteLLM bug](https://github.com/BerriAI/litellm/pull/57052) with models its catalogue
+  lists for OpenAI but not yet for ChatGPT. Once LiteLLM's catalogue has the ChatGPT entry,
+  restart LiteLLM. No deploy is needed.
 - Using a Claude subscription this way is unofficial and subject to Anthropic's terms.
 - `ai-gateway-prepare` creates `master-key`, `salt-key`, `database-password` and
   `bridge-key` in `/var/lib/ai-gateway/secrets`, next to the database, so one volume
