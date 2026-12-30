@@ -45,7 +45,7 @@ in
             deployment.vmAddresses.ai = lib.mkForce "10.77.0.99";
             microvm.vms.ai.config = {
               virtualisation.oci-containers.containers.litellm.image = lib.mkForce "example.invalid/litellm:next";
-              microvm.mem = lib.mkForce 3072;
+              microvm.mem = lib.mkForce 4096;
             };
           };
           systemOf = machine: machine.system.build.toplevel.drvPath;

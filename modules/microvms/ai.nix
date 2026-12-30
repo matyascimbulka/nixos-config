@@ -34,7 +34,7 @@ in
 
     microvm = {
       vcpu = 2;
-      mem = 4096;
+      mem = 3072;
       interfaces = [{ type = "tap"; id = "vm-ai"; mac = "02:00:00:00:00:08"; }];
       volumes = lib.optional config.deployment.ai-gateway.enable {
         image = "ai-gateway.img";
