@@ -17,7 +17,7 @@ in
 
     microvm = {
       vcpu = 2;
-      mem = 2560;
+      mem = 1536;
       interfaces = [{ type = "tap"; id = "vm-access"; mac = "02:00:00:00:00:06"; }];
       volumes = [{
         image = "access-teleport-control-plane.img";

@@ -65,7 +65,7 @@ in
 
       microvm = {
         vcpu = 4;
-        mem = 6144;
+        mem = 2560;
         interfaces = [{ type = "tap"; id = "vm-matrix"; mac = "02:00:00:00:00:07"; }];
         volumes = [
           { image = "matrix-synapse.img"; mountPoint = config.deployment.synapse.dataDirectory; size = 10240; }

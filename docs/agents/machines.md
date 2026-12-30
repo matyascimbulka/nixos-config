@@ -64,4 +64,8 @@ from `main`; see [Go-live of the new layout](layout-go-live.md).
   `ssh -A matyas@jupiter check-vm-network` (untested on the real server).
 - The Docker `proxy` network uses `10.88.0.0/24`. Docker picks its other networks from
   `172.17`–`172.31` and `192.168`, so a fixed range there could already be taken on first boot.
-- Memory sizes are estimates, 19 GiB in total. Compare them with real usage.
+- Memory adds up to 13.5 GiB. On 2026-12-30, `matrix`, `access` and `ai` were lowered to
+  about 1.7 to 2.3 times their peak use, from at most a few days of data. Compare `ai` and `monitoring`
+  with real usage again around 2027-01-13, because `monitoring` was still filling its retention.
+- Don't give a VM exactly 2048 MiB, because QEMU can
+  [hang at that size](https://github.com/microvm-nix/microvm.nix/issues/171).
